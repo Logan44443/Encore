@@ -105,7 +105,7 @@ The website, API and shared package existed first; this work added:
 
 ### Title ranking (existing, unchanged)
 
-One ranked list per user × media type × genre × reaction tier (liked 6.8–10, fine 3.5–6.7, didn't like 0–3.4). The client runs a binary insertion locally (about 7 questions for 100 titles) and sends only the neighbour it lands next to. The server stores a fractional position, spreads positions out again when gaps get too small, and recomputes scores for that one list with SQL window functions.
+One ranked list per user × media type × genre × reaction tier (liked 5.5–10, fine 3–5.4, didn't like 0–2.9). The client runs a binary insertion locally (about 7 questions for 100 titles) and sends only the neighbour it lands next to. The server stores a fractional position, spreads positions out again when gaps get too small, and recomputes scores for that one list with SQL window functions.
 
 - Algorithm: `packages/shared/src/ranking.ts`
 - SQL side: `apps/api/src/services/entries.ts`

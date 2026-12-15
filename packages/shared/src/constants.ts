@@ -8,11 +8,13 @@ export type Tier = (typeof TIERS)[number];
  * Each sentiment tier owns a slice of the 0–10 scale. Position inside the
  * (user, media type, genre, tier) list decides where in that slice a title lands.
  * Ranges never overlap, so a "liked" title always outscores a "fine" one.
+ * "Liked" gets the widest slice so a title you only just liked can still land
+ * in the 5s or 6s instead of always scoring 7 or more.
  */
 export const TIER_RANGES: Record<Tier, { min: number; max: number }> = {
-  liked: { min: 6.8, max: 10 },
-  fine: { min: 3.5, max: 6.7 },
-  disliked: { min: 0, max: 3.4 },
+  liked: { min: 5.5, max: 10 },
+  fine: { min: 3, max: 5.4 },
+  disliked: { min: 0, max: 2.9 },
 };
 
 /**
