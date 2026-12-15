@@ -5,6 +5,7 @@ import {
   mediaTypeSchema,
   rerankEntrySchema,
   rerankEpisodeEntrySchema,
+  setProfilePicksSchema,
   rerankSeasonEntrySchema,
   tierSchema,
   updateEntrySchema,
@@ -23,6 +24,7 @@ import {
   listEntries,
   rankCandidates,
   rerankEntry,
+  setProfilePicks,
   updateEntry,
 } from "../services/entries";
 import {
@@ -154,6 +156,12 @@ export const entryRoutes = new Hono<AuthVars>()
     validate("query", z.object({ tmdbId: z.coerce.number().int().positive().optional() })),
     async (c) => c.json(await tvRankings(c.get("userId"), c.req.valid("query").tmdbId)),
   )
+
+  .put("/profile-picks", validate("json", setProfilePicksSchema), async (c) => {
+    const { mediaType, entryIds } = c.req.valid("json");
+    await setProfilePicks(c.get("userId"), mediaType, entryIds);
+    return c.body(null, 204);
+  })
 
   .post("/", validate("json", createEntrySchema), async (c) => {
     assertAcceptableText(c.req.valid("json").review);
