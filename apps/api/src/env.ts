@@ -26,5 +26,5 @@ export const env = {
   /** Optional: Google Books fills in book covers and blurbs Open Library is missing. */
   googleBooksApiKey: process.env.GOOGLE_BOOKS_API_KEY || null,
   setlistFmApiKey: process.env.SETLISTFM_API_KEY || null,
-  musicBrainzUserAgent: process.env.MUSICBRAINZ_USER_AGENT || "Encore/0.1 (https://github.com/encore)",
+  musicBrainzUserAgent: process.env.MUSICBRAINZ_USER_AGENT || "Encore/0.1 (support.encoreentertainment@gmail.com)",
 };
