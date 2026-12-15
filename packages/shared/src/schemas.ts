@@ -112,6 +112,21 @@ export const rerankEntrySchema = z.object({
   score: z.number().min(0).max(10).nullish(),
 });
 
+/** How many titles each "Top ..." list on a profile shows. */
+export const PROFILE_TOP_SIZE = 5;
+
+/**
+ * The titles you chose for one of your profile's top lists, best first.
+ * An empty list goes back to showing your highest scores.
+ */
+export const setProfilePicksSchema = z.object({
+  mediaType: mediaTypeSchema,
+  entryIds: z
+    .array(z.uuid())
+    .max(PROFILE_TOP_SIZE)
+    .refine((ids) => new Set(ids).size === ids.length, "Each title can only be picked once"),
+});
+
 /** Rank one season of a show against the other seasons of that same show. */
 export const createSeasonEntrySchema = z.object({
   tmdbId: z.number().int().positive(),
@@ -292,6 +307,7 @@ export type CompanionInput = z.input<typeof companionInputSchema>;
 export type CreateEntryInput = z.input<typeof createEntrySchema>;
 export type UpdateEntryInput = z.input<typeof updateEntrySchema>;
 export type RerankEntryInput = z.input<typeof rerankEntrySchema>;
+export type SetProfilePicksInput = z.input<typeof setProfilePicksSchema>;
 export type CreateSeasonEntryInput = z.input<typeof createSeasonEntrySchema>;
 export type RerankSeasonEntryInput = z.input<typeof rerankSeasonEntrySchema>;
 export type CreateEpisodeEntryInput = z.input<typeof createEpisodeEntrySchema>;

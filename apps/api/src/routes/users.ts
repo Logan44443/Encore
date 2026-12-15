@@ -11,7 +11,7 @@ import { blockedEitherWay, canViewContent, canViewReviews, notBlockedWith, relat
 import { toPublicUser, usernameIs } from "../lib/users";
 import { validate } from "../lib/validate";
 import { withEntryCompanions, withShowCompanions } from "../services/companions";
-import { listEntries } from "../services/entries";
+import { listEntries, profileTop } from "../services/entries";
 import { compare } from "../services/friend-rankings";
 import { getLiveShow, listLiveShows, liveStats } from "../services/live";
 
@@ -53,9 +53,8 @@ async function findViewableUser(viewerId: string, username: string) {
   return found;
 }
 
+const NO_PICKS = { movie: false, tv: false, book: false };
 const EMPTY_STATS = { movies: 0, series: 0, books: 0, liveShows: 0, performers: 0, cities: 0 };
-/** Each "Top ..." list on a profile holds at most this many entries. */
-const PROFILE_TOP_LIMIT = 5;
 
 export const userRoutes = new Hono<AuthVars>()
   .use(requireAuth)
@@ -122,7 +121,7 @@ export const userRoutes = new Hono<AuthVars>()
       canRequest: relationship === "none" && user.allowFriendRequests,
     };
     if (!canView) {
-      const profile: Profile = { ...base, stats: EMPTY_STATS, topMovies: [], topShows: [], topBooks: [], recentLiveShows: [] };
+      const profile: Profile = { ...base, stats: EMPTY_STATS, topMovies: [], topShows: [], topBooks: [], topPicked: NO_PICKS, recentLiveShows: [] };
       return c.json(profile);
     }
     const [[entryStats], live, topMovies, topShows, topBooks, recentLiveShows] = await Promise.all([
@@ -135,17 +134,18 @@ export const userRoutes = new Hono<AuthVars>()
         .from(titleEntries)
         .where(eq(titleEntries.userId, user.id)),
       liveStats(user.id),
-      listEntries(user.id, { mediaType: "movie", limit: PROFILE_TOP_LIMIT }),
-      listEntries(user.id, { mediaType: "tv", limit: PROFILE_TOP_LIMIT }),
-      listEntries(user.id, { mediaType: "book", limit: PROFILE_TOP_LIMIT }),
+      profileTop(user.id, "movie"),
+      profileTop(user.id, "tv"),
+      profileTop(user.id, "book"),
       listLiveShows(user.id, 6),
     ]);
     const profile: Profile = {
       ...base,
       stats: { ...entryStats, ...live },
-      topMovies: await withEntryCompanions(reviews ? topMovies : topMovies.map(withoutReview), viewerId, user.id),
-      topShows: await withEntryCompanions(reviews ? topShows : topShows.map(withoutReview), viewerId, user.id),
-      topBooks: await withEntryCompanions(reviews ? topBooks : topBooks.map(withoutReview), viewerId, user.id),
+      topMovies: await withEntryCompanions(reviews ? topMovies.entries : topMovies.entries.map(withoutReview), viewerId, user.id),
+      topShows: await withEntryCompanions(reviews ? topShows.entries : topShows.entries.map(withoutReview), viewerId, user.id),
+      topBooks: await withEntryCompanions(reviews ? topBooks.entries : topBooks.entries.map(withoutReview), viewerId, user.id),
+      topPicked: { movie: topMovies.picked, tv: topShows.picked, book: topBooks.picked },
       recentLiveShows: await withShowCompanions(reviews ? recentLiveShows : recentLiveShows.map(withoutNotes), viewerId, user.id),
     };
     return c.json(profile);

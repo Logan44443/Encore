@@ -13,6 +13,7 @@ import type {
   LoginInput,
   RegisterInput,
   RerankEntryInput,
+  SetProfilePicksInput,
   RerankEpisodeEntryInput,
   RerankSeasonEntryInput,
   UpdateCountryInput,
@@ -225,6 +226,8 @@ export function createApiClient({
       rerank: (id: string, body: RerankEntryInput) =>
         request<EntryResult>("PUT", p(`/entries/${id}/rank`), { body }),
       remove: (id: string) => request<null>("DELETE", p(`/entries/${id}`)),
+      /** Choose (and order) the titles in one of your profile's top lists. [] goes back to your highest scores. */
+      setProfilePicks: (body: SetProfilePicksInput) => request<null>("PUT", p("/entries/profile-picks"), { body }),
     },
 
     seasons: {

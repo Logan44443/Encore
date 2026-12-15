@@ -29,6 +29,13 @@
       "when": 1797358800000,
       "tag": "0003_wider_liked_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797359086431,
+      "tag": "0004_profile_picks",
+      "breakpoints": true
     }
   ]
 }

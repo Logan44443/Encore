@@ -489,6 +489,8 @@ export interface Profile {
   topMovies: Entry[];
   topShows: Entry[];
   topBooks: Entry[];
+  /** Which top lists they picked by hand (the rest are their highest scores). */
+  topPicked: { movie: boolean; tv: boolean; book: boolean };
   recentLiveShows: LiveShow[];
 }
 

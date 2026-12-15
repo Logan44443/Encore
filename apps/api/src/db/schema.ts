@@ -158,16 +158,20 @@ export const titleEntries = pgTable(
     favoriteEpisode: jsonb("favorite_episode").$type<EpisodeRef>(),
     leastFavoriteEpisode: jsonb("least_favorite_episode").$type<EpisodeRef>(),
     watchedAt: date("watched_at", { mode: "string" }),
+    /** Its place (1-5) in the top list on your profile, when you picked that list yourself. */
+    profilePick: integer("profile_pick"),
     ...timestamps,
   },
   (t) => [
     unique("title_entries_user_title_unique").on(t.userId, t.titleId),
+    uniqueIndex("entries_profile_pick_idx").on(t.userId, t.mediaType, t.profilePick),
     index("entries_rank_list_idx").on(t.userId, t.mediaType, t.genreId, t.tier, t.position),
     index("entries_user_score_idx").on(t.userId, t.mediaType, t.score),
     index("entries_trending_idx").on(t.mediaType, t.createdAt),
     index("entries_title_idx").on(t.titleId),
     check("title_entries_score_range", sql`${t.score} between 0 and 10`),
     check("title_entries_user_score_range", sql`${t.userScore} between 0 and 10`),
+    check("title_entries_profile_pick_range", sql`${t.profilePick} between 1 and 5`),
   ],
 );
 

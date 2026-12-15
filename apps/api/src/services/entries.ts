@@ -1,4 +1,5 @@
 import {
+  PROFILE_TOP_SIZE,
   SET_SCORE_BELOW,
   TIER_RANGES,
   genreName,
@@ -245,6 +246,62 @@ export async function listEntries(userId: string, filter: { mediaType?: MediaTyp
     .orderBy(desc(titleEntries.score), tierOrder, asc(titleEntries.position))
     .limit(filter.limit ?? 1000);
   return rows.map(toEntry);
+}
+
+/**
+ * The top list on someone's profile for one media type: the titles they picked, in their
+ * order, or else their highest scores.
+ */
+export async function profileTop(userId: string, mediaType: MediaType): Promise<{ entries: Entry[]; picked: boolean }> {
+  const picked = await selectEntries(db)
+    .where(
+      and(
+        eq(titleEntries.userId, userId),
+        eq(titleEntries.mediaType, mediaType),
+        sql`${titleEntries.profilePick} is not null`,
+      ),
+    )
+    .orderBy(asc(titleEntries.profilePick))
+    .limit(PROFILE_TOP_SIZE);
+  if (picked.length) return { entries: picked.map(toEntry), picked: true };
+  return { entries: await listEntries(userId, { mediaType, limit: PROFILE_TOP_SIZE }), picked: false };
+}
+
+/** Replaces your picked top list for one media type. An empty list goes back to your highest scores. */
+export async function setProfilePicks(userId: string, mediaType: MediaType, entryIds: string[]) {
+  await db.transaction(async (tx) => {
+    if (entryIds.length) {
+      const owned = await tx
+        .select({ id: titleEntries.id })
+        .from(titleEntries)
+        .where(
+          and(
+            eq(titleEntries.userId, userId),
+            eq(titleEntries.mediaType, mediaType),
+            inArray(titleEntries.id, entryIds),
+          ),
+        );
+      if (owned.length !== entryIds.length) {
+        throw new HTTPException(400, { message: "You can only pick titles you've ranked" });
+      }
+    }
+    await tx
+      .update(titleEntries)
+      .set({ profilePick: null })
+      .where(
+        and(
+          eq(titleEntries.userId, userId),
+          eq(titleEntries.mediaType, mediaType),
+          sql`${titleEntries.profilePick} is not null`,
+        ),
+      );
+    for (const [i, id] of entryIds.entries()) {
+      await tx
+        .update(titleEntries)
+        .set({ profilePick: i + 1 })
+        .where(and(eq(titleEntries.id, id), eq(titleEntries.userId, userId)));
+    }
+  });
 }
 
 export async function findEntryForTitle(userId: string, mediaType: MediaType, tmdbId: number): Promise<Entry | null> {

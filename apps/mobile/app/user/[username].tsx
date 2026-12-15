@@ -1,4 +1,4 @@
-import type { Profile } from "@encore/shared";
+import { PROFILE_TOP_SIZE, type Entry, type MediaType, type Profile } from "@encore/shared";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -11,9 +11,6 @@ import { useAuth } from "@/auth";
 import { errorMessage } from "@/format";
 import { useFriendRequests, useFriends, useRefreshFriends } from "@/friends";
 import { colors } from "@/theme";
-
-/** Each "Top ..." list on a profile shows at most this many entries. */
-const TOP_LIMIT = 5;
 
 export function ProfileBody({ username }: { username: string }) {
   const { data, error, isLoading } = useQuery({
@@ -62,18 +59,54 @@ export function ProfileBody({ username }: { username: string }) {
               </Card>
             ))}
           </View>
-          <Text style={{ color: colors.text, fontWeight: "800" }}>Top movies</Text>
-          {topMovies.length ? topMovies.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No movies ranked yet" />}
-          <Text style={{ color: colors.text, fontWeight: "800" }}>Top series</Text>
-          {topShows.length ? topShows.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No series ranked yet" />}
-          <Text style={{ color: colors.text, fontWeight: "800" }}>Top books</Text>
-          {topBooks.length ? topBooks.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No books ranked yet" />}
+          <TopList title="Top movies" mediaType="movie" entries={topMovies} editable={relationship === "self"} empty="No movies ranked yet" />
+          <TopList title="Top series" mediaType="tv" entries={topShows} editable={relationship === "self"} empty="No series ranked yet" />
+          <TopList title="Top books" mediaType="book" entries={topBooks} editable={relationship === "self"} empty="No books ranked yet" />
           <Text style={{ color: colors.text, fontWeight: "800" }}>Recent live shows</Text>
           {recentLiveShows.length ? recentLiveShows.map((s) => <LiveShowRow key={s.id} show={s} owner={relationship === "self" ? undefined : user.username} />) : <Empty title="No live shows yet" />}
         </>
       )}
       {relationship === "friend" && <Together username={user.username} />}
     </Screen>
+  );
+}
+
+/** One "Top ..." list: the titles they picked, or their highest scores. On your own profile, Edit lets you choose. */
+function TopList({
+  title,
+  mediaType,
+  entries,
+  editable,
+  empty,
+}: {
+  title: string;
+  mediaType: MediaType;
+  entries: Entry[];
+  editable: boolean;
+  empty: string;
+}) {
+  const router = useRouter();
+  return (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ color: colors.text, fontWeight: "800" }}>{title}</Text>
+        {editable && entries.length > 0 ? (
+          <Pressable
+            onPress={() => router.push({ pathname: "/profile-picks/[type]", params: { type: mediaType } })}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${title.toLowerCase()}`}
+          >
+            <Text style={{ color: colors.brand, fontWeight: "700" }}>Edit</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {entries.length ? (
+        entries.slice(0, PROFILE_TOP_SIZE).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />)
+      ) : (
+        <Empty title={empty} />
+      )}
+    </>
   );
 }
 
