@@ -196,21 +196,28 @@ export function SettingsGroup({ title, children }: { title?: string; children: R
   );
 }
 
-/** One tappable row: a label, an optional current value on the right, and a chevron. */
+/**
+ * One tappable row: a label, an optional current value on the right, and a chevron.
+ * Pass `selected` to make it one option in a pick-one list instead: no chevron, and a
+ * checkmark on the right when it's the chosen one.
+ */
 export function SettingsRow({
   label,
   value,
   onPress,
   tone = "default",
+  selected,
   last,
 }: {
   label: string;
   value?: string;
   onPress?: () => void;
   tone?: "default" | "danger";
+  selected?: boolean;
   /** Drops the divider under the final row of a group. */
   last?: boolean;
 }) {
+  const isOption = selected !== undefined;
   return (
     <Pressable
       onPress={onPress}
@@ -223,7 +230,11 @@ export function SettingsRow({
           {value}
         </Text>
       ) : null}
-      {onPress && tone !== "danger" ? <Text style={styles.chevron}>›</Text> : null}
+      {isOption ? (
+        selected ? <Text style={styles.check}>✓</Text> : null
+      ) : onPress && tone !== "danger" ? (
+        <Text style={styles.chevron}>›</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -358,6 +369,7 @@ const styles = StyleSheet.create({
   rowLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
   rowValue: { flex: 1, color: colors.muted, fontSize: 15, textAlign: "right" },
   chevron: { color: colors.muted, fontSize: 22, lineHeight: 22, marginLeft: "auto" },
+  check: { color: colors.brand, fontSize: 17, fontWeight: "900", marginLeft: "auto" },
   card: { backgroundColor: colors.panel, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 8 },
   avatar: { backgroundColor: colors.brand2, alignItems: "center", justifyContent: "center" },
   badge: { borderWidth: 2, alignItems: "center", justifyContent: "center" },

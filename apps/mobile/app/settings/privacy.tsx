@@ -48,7 +48,8 @@ function Privacy() {
         {PROFILE_VISIBILITIES.map((v, i) => (
           <SettingsRow
             key={v}
-            label={`${privacy.profileVisibility === v ? "✓  " : ""}${PROFILE_VISIBILITY_LABELS[v]}`}
+            label={PROFILE_VISIBILITY_LABELS[v]}
+            selected={privacy.profileVisibility === v}
             onPress={pending || privacy.profileVisibility === v ? undefined : () => save({ profileVisibility: v })}
             last={i === PROFILE_VISIBILITIES.length - 1}
           />

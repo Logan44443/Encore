@@ -52,7 +52,8 @@ function Report() {
         {REPORT_REASONS.map((r, i) => (
           <SettingsRow
             key={r}
-            label={`${reason === r ? "✓  " : ""}${REPORT_REASON_LABELS[r]}`}
+            label={REPORT_REASON_LABELS[r]}
+            selected={reason === r}
             onPress={() => setReason(r)}
             last={i === REPORT_REASONS.length - 1}
           />
