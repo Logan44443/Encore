@@ -54,6 +54,8 @@ async function findViewableUser(viewerId: string, username: string) {
 }
 
 const EMPTY_STATS = { movies: 0, series: 0, books: 0, liveShows: 0, performers: 0, cities: 0 };
+/** Each "Top ..." list on a profile holds at most this many entries. */
+const PROFILE_TOP_LIMIT = 5;
 
 export const userRoutes = new Hono<AuthVars>()
   .use(requireAuth)
@@ -133,9 +135,9 @@ export const userRoutes = new Hono<AuthVars>()
         .from(titleEntries)
         .where(eq(titleEntries.userId, user.id)),
       liveStats(user.id),
-      listEntries(user.id, { mediaType: "movie", limit: 10 }),
-      listEntries(user.id, { mediaType: "tv", limit: 10 }),
-      listEntries(user.id, { mediaType: "book", limit: 10 }),
+      listEntries(user.id, { mediaType: "movie", limit: PROFILE_TOP_LIMIT }),
+      listEntries(user.id, { mediaType: "tv", limit: PROFILE_TOP_LIMIT }),
+      listEntries(user.id, { mediaType: "book", limit: PROFILE_TOP_LIMIT }),
       listLiveShows(user.id, 6),
     ]);
     const profile: Profile = {

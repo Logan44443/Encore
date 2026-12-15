@@ -12,6 +12,9 @@ import { errorMessage } from "@/format";
 import { useFriendRequests, useFriends, useRefreshFriends } from "@/friends";
 import { colors } from "@/theme";
 
+/** Each "Top ..." list on a profile shows at most this many entries. */
+const TOP_LIMIT = 5;
+
 export function ProfileBody({ username }: { username: string }) {
   const { data, error, isLoading } = useQuery({
     queryKey: ["profile", username],
@@ -60,11 +63,11 @@ export function ProfileBody({ username }: { username: string }) {
             ))}
           </View>
           <Text style={{ color: colors.text, fontWeight: "800" }}>Top movies</Text>
-          {topMovies.length ? topMovies.map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No movies ranked yet" />}
+          {topMovies.length ? topMovies.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No movies ranked yet" />}
           <Text style={{ color: colors.text, fontWeight: "800" }}>Top series</Text>
-          {topShows.length ? topShows.map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No series ranked yet" />}
+          {topShows.length ? topShows.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No series ranked yet" />}
           <Text style={{ color: colors.text, fontWeight: "800" }}>Top books</Text>
-          {topBooks.length ? topBooks.map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No books ranked yet" />}
+          {topBooks.length ? topBooks.slice(0, TOP_LIMIT).map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />) : <Empty title="No books ranked yet" />}
           <Text style={{ color: colors.text, fontWeight: "800" }}>Recent live shows</Text>
           {recentLiveShows.length ? recentLiveShows.map((s) => <LiveShowRow key={s.id} show={s} owner={relationship === "self" ? undefined : user.username} />) : <Empty title="No live shows yet" />}
         </>
