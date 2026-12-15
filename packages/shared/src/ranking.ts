@@ -124,14 +124,17 @@ export function tierForScore(score: number): Tier {
 
 /**
  * A Letterboxd or Goodreads star rating (½ to 5 stars) as an Encore reaction and
- * a first guess at a score: the stars doubled onto the 0–10 scale, in the tier
- * that score falls in. So 3½★ and up is "liked", 2–3★ is "fine", and 1½★ or less
- * is "didn't like it". The guess only decides where an imported title starts in
- * its list; its real score comes from its place there, like any other ranking.
+ * a first guess at a score. 3½★ and up is "liked", 2–3★ is "fine", and 1½★ or
+ * less is "didn't like it". The guess is the stars doubled onto the 0–10 scale,
+ * pulled into that reaction's range. It only decides where an imported title
+ * starts in its list; its real score comes from its place there, like any other
+ * ranking.
  */
 export function scoreFromStars(stars: number): { tier: Tier; score: number } {
-  const score = round1(Math.min(10, Math.max(0.5, stars) * 2));
-  return { tier: tierForScore(score), score };
+  const tier: Tier = stars >= 3.5 ? "liked" : stars >= 2 ? "fine" : "disliked";
+  const { min, max } = TIER_RANGES[tier];
+  const score = round1(Math.min(max, Math.max(min, Math.max(0.5, stars) * 2)));
+  return { tier, score };
 }
 
 /**

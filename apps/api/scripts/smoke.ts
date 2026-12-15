@@ -43,13 +43,13 @@ assert.deepEqual(
   candidates.map((x) => x.title.name),
   ["Se7en", "Prisoners", "Gone Girl"],
 );
-// Set scores stay put; Gone Girl spreads toward the bottom of the tier (6.8).
-assert.deepEqual(candidates.map((x) => x.score), [9.4, 8, 7.4]);
+// Set scores stay put; Gone Girl spreads toward the bottom of the tier (5.5).
+assert.deepEqual(candidates.map((x) => x.score), [9.4, 8, 6.8]);
 console.log("thriller ranking:", candidates.map((x) => `${x.title.name} ${x.score}`).join(", "));
 
 // A disliked thriller must score below every liked one
 const d = await api.entries.create({ mediaType: "movie", tmdbId: 419430, genreId: THRILLER, tier: "disliked", aboveEntryId: null });
-assert.ok(d.entry.score <= 3.4);
+assert.ok(d.entry.score <= 2.9);
 assert.equal(d.rank, 4);
 
 // Move Gone Girl to the top by comparison: halfway between Se7en's 9.4 and the top of the tier
