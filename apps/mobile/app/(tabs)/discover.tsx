@@ -1,14 +1,13 @@
 import type { DiscoverResult, GenreSummary, MediaType, SearchResult } from "@encore/shared";
-import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "@/api";
 import { useAuth } from "@/auth";
 import { FeedCard, scopeOf, UndoBar, useDismiss, useFeed } from "@/components/Feed";
 import { PosterRow } from "@/components/Poster";
-import { Chip, Empty, ErrorText, H1, Loading, Muted, Screen, SectionTitle, Segmented } from "@/components/ui";
+import { Chip, Empty, ErrorText, H1, Loading, Muted, Screen, SearchField, SectionTitle, Segmented } from "@/components/ui";
 import { parseMediaType } from "@/format";
 import { colors } from "@/theme";
 
@@ -50,23 +49,7 @@ export default function Discover() {
     // Recommended both fit on one iPhone screen.
     <Screen safeTop gap={12}>
       <H1>Discover</H1>
-      <View style={styles.search}>
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder={SEARCH_PLACEHOLDER[type]}
-          placeholderTextColor={colors.muted}
-          value={q}
-          onChangeText={setQ}
-          returnKeyType="search"
-          autoCorrect={false}
-        />
-        {q ? (
-          <Pressable onPress={() => setQ("")} hitSlop={10} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchField value={q} onChangeText={setQ} placeholder={SEARCH_PLACEHOLDER[type]} />
       <Segmented
         options={[
           { value: "movie", label: "Movies" },
@@ -263,17 +246,6 @@ function Section({
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel2,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-  },
-  searchInput: { flex: 1, color: colors.text, paddingVertical: 11, fontSize: 16 },
   link: { color: colors.brand, fontWeight: "700" },
   // Rows run edge to edge past the screen's 16pt padding, while the first item still lines up with it.
   bleed: { marginHorizontal: -16 },
