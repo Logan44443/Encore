@@ -6,7 +6,8 @@ import { View } from "react-native";
 import { api } from "@/api";
 import { EntryRow } from "@/components/EntryRow";
 import { EpisodeScoreRow, SeasonScoreRow, ShowScoreRow } from "@/components/TvRows";
-import { AuthGate, Button, Chip, Empty, ErrorText, H1, Loading, Muted, Screen, Segmented } from "@/components/ui";
+import { AuthGate, Button, Chip, Empty, ErrorText, H1, Loading, Muted, Screen, SearchField, Segmented } from "@/components/ui";
+import { matchesSearch } from "@/search";
 
 type TvLevel = "shows" | "seasons" | "episodes";
 
@@ -15,6 +16,21 @@ const TV_LEVELS: { value: TvLevel; label: string }[] = [
   { value: "seasons", label: "Seasons" },
   { value: "episodes", label: "Episodes" },
 ];
+
+const SEARCH_PLACEHOLDER: Record<MediaType, string> = {
+  movie: "Search your movies",
+  tv: "Search your TV",
+  book: "Search your books",
+};
+
+/** Keeps each item's place in the full (genre-filtered) list, so search doesn't renumber ranks. */
+function withRanks<T>(items: T[], query: string, fields: (item: T) => (string | null | undefined)[]) {
+  return items.map((item, i) => ({ item, rank: i + 1 })).filter(({ item }) => matchesSearch(query, fields(item)));
+}
+
+function NoMatches({ query }: { query: string }) {
+  return <Empty title="No matches" body={`Nothing you've ranked here matches "${query.trim()}".`} />;
+}
 
 function GenreChips({ items, genreId, onChange }: { items: { genreId: number; genreName: string }[]; genreId: number | null; onChange: (id: number | null) => void }) {
   const genres = useMemo(() => {
@@ -38,7 +54,7 @@ function GenreChips({ items, genreId, onChange }: { items: { genreId: number; ge
 }
 
 /** Movies and books: one ranked list per genre, best first. */
-function GenreRankings({ mediaType }: { mediaType: "movie" | "book" }) {
+function GenreRankings({ mediaType, query }: { mediaType: "movie" | "book"; query: string }) {
   const router = useRouter();
   const [genreId, setGenreId] = useState<number | null>(null);
   const { data, error, isLoading } = useQuery({
@@ -46,7 +62,11 @@ function GenreRankings({ mediaType }: { mediaType: "movie" | "book" }) {
     queryFn: () => api.entries.list({ mediaType }),
   });
   const all = data?.entries ?? [];
-  const entries = all.filter((e) => genreId === null || e.genreId === genreId);
+  const entries = withRanks(
+    all.filter((e) => genreId === null || e.genreId === genreId),
+    query,
+    (e) => [e.title.name, e.title.author],
+  );
   return (
     <>
       <GenreChips items={all} genreId={genreId} onChange={setGenreId} />
@@ -65,18 +85,27 @@ function GenreRankings({ mediaType }: { mediaType: "movie" | "book" }) {
             <Button label="Import from Goodreads" tone="ghost" onPress={() => router.push("/import-goodreads")} />
           </>
         )
+      ) : entries.length === 0 && query.trim() ? (
+        <NoMatches query={query} />
       ) : (
-        entries.map((e, i) => <EntryRow key={e.id} entry={e} rank={i + 1} />)
+        entries.map(({ item: e, rank }) => <EntryRow key={e.id} entry={e} rank={rank} />)
       )}
     </>
   );
 }
 
-function TvRankings() {
+function TvRankings({ query }: { query: string }) {
   const [level, setLevel] = useState<TvLevel>("shows");
   const [genreId, setGenreId] = useState<number | null>(null);
   const { data, error, isLoading } = useQuery({ queryKey: ["tv", "all"], queryFn: () => api.tv() });
-  const shows = (data?.shows ?? []).filter((s) => genreId === null || s.genreId === genreId);
+  const searching = query.trim().length > 0;
+  const shows = withRanks(
+    (data?.shows ?? []).filter((s) => genreId === null || s.genreId === genreId),
+    query,
+    (s) => [s.title.name],
+  );
+  const seasons = withRanks(data?.seasons ?? [], query, (s) => [s.showName, s.name]);
+  const episodes = withRanks(data?.episodes ?? [], query, (e) => [e.showName, e.name]);
 
   return (
     <>
@@ -93,17 +122,29 @@ function TvRankings() {
       {isLoading ? (
         <Loading />
       ) : level === "shows" ? (
-        shows.length === 0 ? <Empty title="No shows ranked yet" /> : shows.map((s, i) => <ShowScoreRow key={s.title.tmdbId} show={s} rank={i + 1} />)
-      ) : level === "seasons" ? (
-        (data?.seasons ?? []).length === 0 ? (
-          <Empty title="No seasons ranked yet" body="Rank a season from a show's page, or rank some of its episodes." />
+        shows.length === 0 ? (
+          searching && (data?.shows ?? []).length > 0 ? <NoMatches query={query} /> : <Empty title="No shows ranked yet" />
         ) : (
-          data!.seasons.map((s, i) => <SeasonScoreRow key={`${s.tmdbId}:${s.seasonNumber}`} season={s} rank={i + 1} />)
+          shows.map(({ item: s, rank }) => <ShowScoreRow key={s.title.tmdbId} show={s} rank={rank} />)
         )
-      ) : (data?.episodes ?? []).length === 0 ? (
-        <Empty title="No episodes ranked yet" body="Open a show, pick a season, and tap an episode to rank it." />
+      ) : level === "seasons" ? (
+        seasons.length === 0 ? (
+          searching && (data?.seasons ?? []).length > 0 ? (
+            <NoMatches query={query} />
+          ) : (
+            <Empty title="No seasons ranked yet" body="Rank a season from a show's page, or rank some of its episodes." />
+          )
+        ) : (
+          seasons.map(({ item: s, rank }) => <SeasonScoreRow key={`${s.tmdbId}:${s.seasonNumber}`} season={s} rank={rank} />)
+        )
+      ) : episodes.length === 0 ? (
+        searching && (data?.episodes ?? []).length > 0 ? (
+          <NoMatches query={query} />
+        ) : (
+          <Empty title="No episodes ranked yet" body="Open a show, pick a season, and tap an episode to rank it." />
+        )
       ) : (
-        data!.episodes.map((e, i) => <EpisodeScoreRow key={e.id} episode={e} rank={i + 1} />)
+        episodes.map(({ item: e, rank }) => <EpisodeScoreRow key={e.id} episode={e} rank={rank} />)
       )}
     </>
   );
@@ -112,6 +153,8 @@ function TvRankings() {
 function Rankings() {
   const router = useRouter();
   const [type, setType] = useState<MediaType>("movie");
+  // Kept when switching between Movies, TV and Books, so one search can check each.
+  const [query, setQuery] = useState("");
 
   return (
     <Screen safeTop>
@@ -127,7 +170,8 @@ function Rankings() {
         <Chip label="TV" active={type === "tv"} onPress={() => setType("tv")} />
         <Chip label="Books" active={type === "book"} onPress={() => setType("book")} />
       </View>
-      {type === "tv" ? <TvRankings /> : <GenreRankings key={type} mediaType={type} />}
+      <SearchField value={query} onChangeText={setQuery} placeholder={SEARCH_PLACEHOLDER[type]} returnKeyType="done" />
+      {type === "tv" ? <TvRankings query={query} /> : <GenreRankings key={type} mediaType={type} query={query} />}
     </Screen>
   );
 }

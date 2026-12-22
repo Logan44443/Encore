@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { ApiError, type Credit } from "@encore/shared";
 import { useRouter, useSegments } from "expo-router";
 import {
@@ -53,6 +54,7 @@ export function Screen({
       style={{ flex: 1, backgroundColor: colors.ink }}
       contentContainerStyle={pad}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       // Only scroll when the content is taller than the screen. Pull-to-refresh screens keep the
       // bounce so a short list can still be pulled down.
       alwaysBounceVertical={!!refreshControl}
@@ -182,6 +184,39 @@ export function Field({ label, ...props }: { label: string } & TextInputProps) {
     <View style={{ gap: 6 }}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
+    </View>
+  );
+}
+
+/** A rounded search box with a magnifier and a clear button. */
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  returnKeyType = "search",
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  returnKeyType?: TextInputProps["returnKeyType"];
+}) {
+  return (
+    <View style={styles.search}>
+      <Ionicons name="search" size={18} color={colors.muted} />
+      <TextInput
+        style={styles.searchInput}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        value={value}
+        onChangeText={onChangeText}
+        returnKeyType={returnKeyType}
+        autoCorrect={false}
+      />
+      {value ? (
+        <Pressable onPress={() => onChangeText("")} hitSlop={10} accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -353,6 +388,17 @@ const styles = StyleSheet.create({
   chipLabel: { color: colors.zinc, fontSize: 13, fontWeight: "600" },
   chipCount: { fontSize: 10, fontWeight: "600" },
   fieldLabel: { color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.panel2,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  searchInput: { flex: 1, color: colors.text, paddingVertical: 11, fontSize: 16 },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
