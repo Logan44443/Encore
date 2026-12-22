@@ -6,10 +6,13 @@ services:
     runtime: node
     # Same region as the Supabase project (us-east-2), so database calls stay fast.
     region: ohio
-    plan: starter
-    buildCommand: npm ci --include=dev && npm run build -w @encore/api
-    # Runs before each deploy goes live; a failed migration stops the deploy.
-    preDeployCommand: npm run db:migrate -w @encore/api
+    # Free for now: sleeps after 15 idle minutes, so the first request after a
+    # nap takes about a minute. Switch to starter for an always-on server.
+    plan: free
+    # Migrations run at the end of the build (once per deploy, before it goes live),
+    # because free services can't use preDeployCommand. A failed migration stops the deploy.
+    # On a paid plan they can move back to preDeployCommand.
+    buildCommand: npm ci --include=dev && npm run build -w @encore/api && npm run db:migrate -w @encore/api
     startCommand: npm run start -w @encore/api
     healthCheckPath: /health
     # Only redeploy for changes the API is built from.
