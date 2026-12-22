@@ -306,7 +306,7 @@ The API already serves all of it. Porting is client work in `apps/web`, reusing 
 The decision (2026-10-24): **Supabase for Postgres and Auth, with a slim Hono API kept for provider keys, ranking maths, the feed, imports and account changes.** Every table has Row Level Security, so screens can move to direct supabase-js reads and writes one at a time. The full plan is in the project files under `design/supabase/`.
 
 1. **Database:** a Supabase project in us-east-2 (Ohio). Use the session pooler string for `DATABASE_URL`. Move to the Pro plan before App Review for daily backups and no pausing.
-2. **API hosting:** `render.yaml` deploys to Render (Starter plan, Ohio). Set the secrets in Render's Environment page: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, the TMDB and setlist.fm keys and `MUSICBRAINZ_USER_AGENT`.
+2. **API hosting:** `render.yaml` deploys to Render (free plan for now, Ohio; migrations run at the end of the build). Set the secrets in Render's Environment page: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, the TMDB and setlist.fm keys and `MUSICBRAINZ_USER_AGENT`.
 3. **Migrations:** Render runs `npm run db:migrate -w @encore/api` before each deploy.
 4. **Website:** deploy `apps/web` to Vercel with `NEXT_PUBLIC_API_URL`.
 5. **iOS:**
