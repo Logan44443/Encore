@@ -329,7 +329,7 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
     <Screen>
       <H1>Which did you like more?</H1>
       <Muted>{`${state.remaining} ${plural(state.remaining, config.noun)} left · ${next.genreName} · ${TIER_LABELS[next.tier]}`}</Muted>
-      <Muted>{`Question ${current.asked + 1} for this one · ${current.phase === "all" ? "against other genres" : next.genreName}`}</Muted>
+      <Muted>{`Question ${current.asked + 1} for this one · ${current.phase === "all" ? "narrowing it down" : next.genreName}`}</Muted>
       {opponent ? (
         <>
           <View style={styles.compare}>
@@ -350,7 +350,7 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
           </View>
           <Button label="Too close to call" tone="ghost" disabled={place.isPending} onPress={() => answer("tie")} />
           {current.phase === "all" && (
-            <Button label="Skip the other genres" tone="ghost" disabled={place.isPending} onPress={() => advance(skipMixed(current))} />
+            <Button label="Unsure" tone="ghost" disabled={place.isPending} onPress={() => advance(skipMixed(current))} />
           )}
         </>
       ) : (
