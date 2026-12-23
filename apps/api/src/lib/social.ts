@@ -1,5 +1,5 @@
 import type { Relationship } from "@encore/shared";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql, type AnyColumn } from "drizzle-orm";
 import { db } from "../db/client";
 import { blocks, friendRequests, friendships, profiles } from "../db/schema";
 
@@ -15,7 +15,7 @@ export async function blockedEitherWay(a: string, b: string): Promise<boolean> {
 }
 
 /** SQL condition: `userColumn` is not someone `viewerId` blocked or was blocked by. */
-export const notBlockedWith = (viewerId: string, userColumn: typeof profiles.id) => sql`not exists (
+export const notBlockedWith = (viewerId: string, userColumn: AnyColumn) => sql`not exists (
   select 1 from ${blocks}
   where (${blocks.blockerId} = ${viewerId} and ${blocks.blockedId} = ${userColumn})
      or (${blocks.blockerId} = ${userColumn} and ${blocks.blockedId} = ${viewerId})

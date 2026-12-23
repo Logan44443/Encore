@@ -348,7 +348,8 @@ async function applyItem(
   if (!existing && film.rating !== null) {
     const { tier } = scoreFromStars(film.rating);
     const when = noonUtc(film.watchedAt ?? film.loggedAt);
-    const added = await serialize(tier, () =>
+    // One at a time: the lists' lock would make them take turns anyway, and queueing here keeps the waiting ones from holding database connections.
+    const added = await serialize(mediaType, () =>
       importRatedEntry(userId, title, {
         tier,
         stars: film.rating!,

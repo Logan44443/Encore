@@ -21,6 +21,7 @@ import {
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db, type DB } from "../db/client";
+import { lockLists, titleListsLock } from "../db/locks";
 import { entryReviews, titleEntries, titles } from "../db/schema";
 import { resolveCompanions, withEntryCompanions, writeCompanions } from "./companions";
 import { getTitle, toTitleSummary } from "./titles";
@@ -327,6 +328,7 @@ export async function createEntry(userId: string, input: CreateEntryInput): Prom
   const companions = input.companions ? await resolveCompanions(userId, input.companions) : null;
 
   const result = await db.transaction(async (tx) => {
+    await lockLists(tx, titleListsLock(userId, input.mediaType));
     const [dupe] = await tx
       .select({ id: titleEntries.id })
       .from(titleEntries)
@@ -387,6 +389,7 @@ export async function importRatedEntry(
   // Imports are mostly waiting on the database, so independent queries are sent together (postgres.js pipelines
   // them on the transaction's connection): about 5 round trips per film instead of 10.
   return db.transaction(async (tx) => {
+    await lockLists(tx, titleListsLock(userId, title.mediaType));
     const [[dupe], others] = await Promise.all([
       tx
         .select({ id: titleEntries.id })
@@ -446,6 +449,8 @@ export async function importRatedEntry(
 export async function rerankEntry(userId: string, id: string, input: RerankEntryInput): Promise<EntryResult> {
   if (input.aboveEntryId === id) throw new HTTPException(400, { message: "An entry can't sit above itself" });
   return db.transaction(async (tx) => {
+    // Read again once the lists are locked: the reaction may have just changed on another device.
+    await lockLists(tx, titleListsLock(userId, (await getEntryOrThrow(tx, userId, id)).title.mediaType));
     const current = await getEntryOrThrow(tx, userId, id);
     assertGenre(current.title.mediaType, input.genreId);
     const oldKey: ListKey = { userId, mediaType: current.title.mediaType, tier: current.tier };
@@ -487,6 +492,7 @@ export async function updateEntry(userId: string, id: string, input: UpdateEntry
 
 export async function deleteEntry(userId: string, id: string) {
   await db.transaction(async (tx) => {
+    await lockLists(tx, titleListsLock(userId, (await getEntryOrThrow(tx, userId, id)).title.mediaType));
     const current = await getEntryOrThrow(tx, userId, id);
     await tx.delete(titleEntries).where(eq(titleEntries.id, id));
     await recomputeScores(tx, { userId, mediaType: current.title.mediaType, tier: current.tier });
@@ -501,6 +507,7 @@ export async function rescoreQueuedLists() {
       media_type: MediaType;
       tier: Tier;
     }[];
+    await lockLists(tx, ...queued.map((q) => titleListsLock(q.user_id, q.media_type)));
     for (const q of queued) await recomputeScores(tx, { userId: q.user_id, mediaType: q.media_type, tier: q.tier });
   });
 }
@@ -523,6 +530,7 @@ const compareColumns = {
 
 /** Takes an imported title off the to-compare list, first moving it directly under `aboveEntryId` (null = top) unless that's undefined. */
 async function settleImported(tx: Executor, key: ListKey, entryId: string, aboveEntryId: string | null | undefined) {
+  await lockLists(tx, titleListsLock(key.userId, key.mediaType));
   if (aboveEntryId === undefined) {
     await tx.update(titleEntries).set({ comparePending: false }).where(eq(titleEntries.id, entryId));
     return;
@@ -622,6 +630,8 @@ export async function placeImportedEntry(
   aboveEntryId: string | null | undefined,
 ): Promise<ImportCompareState> {
   await db.transaction(async (tx) => {
+    // Before the row lock below, in the same order as every other change to these lists.
+    await lockLists(tx, titleListsLock(userId, mediaType));
     const [entry] = await tx
       .select({ tier: titleEntries.tier })
       .from(titleEntries)
