@@ -1,17 +1,21 @@
 import { tierForScore, type Tier } from "@encore/shared";
 import { matchesSearch } from "./search";
 
-/** What the Rankings filter sheet narrows a list by. Empty arrays mean "all". */
+/** "score" = best first (the ranking), "title" = A to Z. */
+export type RankingSort = "score" | "title";
+
+/** What the Rankings filter sheet narrows and orders a list by. Empty arrays mean "all". */
 export interface RankingFilters {
   genres: number[];
   tiers: Tier[];
+  sort: RankingSort;
 }
 
-export const NO_FILTERS: RankingFilters = { genres: [], tiers: [] };
+export const NO_FILTERS: RankingFilters = { genres: [], tiers: [], sort: "score" };
 
-/** How many filters are switched on, for the badge on the Filter button. */
+/** How many filters are switched on (A to Z counts as one), for the badge on the Filter button. */
 export function activeFilterCount(f: RankingFilters): number {
-  return f.genres.length + f.tiers.length;
+  return f.genres.length + f.tiers.length + (f.sort === "title" ? 1 : 0);
 }
 
 export interface FilterAccessors<T> {
@@ -20,6 +24,8 @@ export interface FilterAccessors<T> {
   score: (item: T) => number;
   /** Text the name search looks through. */
   fields: (item: T) => (string | null | undefined)[];
+  /** What A to Z sorts by, usually the title (a TV season adds its number so seasons stay in order). */
+  sortKey: (item: T) => string;
 }
 
 export interface RankedItem<T> {
@@ -34,6 +40,7 @@ export interface RankedItem<T> {
  * more it's those genres together, numbered 1, 2, 3... in score order. Each title belongs to one
  * genre, so nothing appears twice. The reaction filter and the name search only hide rows, so a
  * title keeps the rank it has in that list (a "fine" title that's 12th stays 12th).
+ * Sorting A to Z only reorders the rows; each still shows its rank by score.
  */
 export function filterRanked<T>(items: T[], filters: RankingFilters, query: string, get: FilterAccessors<T>): RankedItem<T>[] {
   const genres = new Set(filters.genres);
@@ -42,9 +49,20 @@ export function filterRanked<T>(items: T[], filters: RankingFilters, query: stri
     const g = get.genre(item);
     return g !== undefined && genres.has(g);
   }) : items;
-  return inGenres
+  const shown = inGenres
     .map((item, i) => ({ item, rank: i + 1 }))
     .filter(({ item }) => (!tiers.size || tiers.has(tierForScore(get.score(item)))) && matchesSearch(query, get.fields(item)));
+  if (filters.sort !== "title") return shown;
+  const keys = new Map(shown.map((r) => [r, alphabetKey(get.sortKey(r.item))]));
+  return shown.sort((a, b) => COLLATOR.compare(keys.get(a)!, keys.get(b)!) || a.rank - b.rank);
+}
+
+/** Ignores case and accents, and reads numbers as numbers ("Season 2" before "Season 10"). */
+const COLLATOR = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/** Files "The Matrix" under M and "A Quiet Place" under Q, the way Letterboxd and libraries do. */
+export function alphabetKey(title: string): string {
+  return title.trim().replace(/^(the|a|an)\s+(?=\S)/i, "");
 }
 
 export interface GenreOption {

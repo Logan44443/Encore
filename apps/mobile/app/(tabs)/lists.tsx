@@ -34,11 +34,12 @@ interface ListControls {
 
 function NoMatches({ query, filters }: { query: string; filters: RankingFilters }) {
   const q = query.trim();
+  const narrowed = filters.genres.length + filters.tiers.length > 0;
   return (
     <Empty
       title="No matches"
       body={
-        q && activeFilterCount(filters)
+        q && narrowed
           ? `Nothing you've ranked matches "${q}" with these filters.`
           : q
             ? `Nothing you've ranked here matches "${q}".`
@@ -100,6 +101,7 @@ function GenreRankings({ mediaType, controls }: { mediaType: "movie" | "book"; c
     genre: (e) => e.genreId,
     score: (e) => e.score,
     fields: (e) => [e.title.name, e.title.author],
+    sortKey: (e) => e.title.name,
   });
   return (
     <>
@@ -147,16 +149,19 @@ function TvRankings({ controls }: { controls: ListControls }) {
     genre: (s) => s.genreId,
     score: (s) => s.score,
     fields: (s) => [s.title.name],
+    sortKey: (s) => s.title.name,
   });
   const seasons = filterRanked(data?.seasons ?? [], filters, query, {
     genre: (s) => showGenre.get(s.tmdbId)?.id,
     score: (s) => s.score,
     fields: (s) => [s.showName, s.name],
+    sortKey: (s) => `${s.showName} ${s.seasonNumber}`,
   });
   const episodes = filterRanked(data?.episodes ?? [], filters, query, {
     genre: (e) => showGenre.get(e.tmdbId)?.id,
     score: (e) => e.score,
     fields: (e) => [e.showName, e.name],
+    sortKey: (e) => `${e.showName} ${e.seasonNumber} ${e.episodeNumber}`,
   });
   const resultCount = level === "shows" ? shows.length : level === "seasons" ? seasons.length : episodes.length;
   const narrowed = query.trim().length > 0 || activeFilterCount(filters) > 0;
