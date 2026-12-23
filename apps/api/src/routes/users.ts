@@ -56,100 +56,106 @@ async function findViewableUser(viewerId: string, username: string) {
 const NO_PICKS = { movie: false, tv: false, book: false };
 const EMPTY_STATS = { movies: 0, series: 0, books: 0, liveShows: 0, performers: 0, cities: 0 };
 
+/** Someone's profile as the viewer may see it. */
+async function profileOf(viewerId: string, username: string): Promise<Profile> {
+  const { user, relationship, requestId, canView, reviews } = await findVisibleUser(viewerId, username);
+  const base = {
+    user: toPublicUser(user),
+    relationship,
+    requestId,
+    canView,
+    canRequest: relationship === "none" && user.allowFriendRequests,
+  };
+  if (!canView) {
+    return { ...base, stats: EMPTY_STATS, topMovies: [], topShows: [], topBooks: [], topPicked: NO_PICKS, recentLiveShows: [] };
+  }
+  const [[entryStats], live, topMovies, topShows, topBooks, recentLiveShows] = await Promise.all([
+    db
+      .select({
+        movies: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'movie')`.mapWith(Number),
+        series: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'tv')`.mapWith(Number),
+        books: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'book')`.mapWith(Number),
+      })
+      .from(titleEntries)
+      .where(eq(titleEntries.userId, user.id)),
+    liveStats(user.id),
+    profileTop(user.id, "movie"),
+    profileTop(user.id, "tv"),
+    profileTop(user.id, "book"),
+    listLiveShows(user.id, 6),
+  ]);
+  return {
+    ...base,
+    stats: { ...entryStats, ...live },
+    topMovies: await withEntryCompanions(reviews ? topMovies.entries : topMovies.entries.map(withoutReview), viewerId, user.id),
+    topShows: await withEntryCompanions(reviews ? topShows.entries : topShows.entries.map(withoutReview), viewerId, user.id),
+    topBooks: await withEntryCompanions(reviews ? topBooks.entries : topBooks.entries.map(withoutReview), viewerId, user.id),
+    topPicked: { movie: topMovies.picked, tv: topShows.picked, book: topBooks.picked },
+    recentLiveShows: await withShowCompanions(reviews ? recentLiveShows : recentLiveShows.map(withoutNotes), viewerId, user.id),
+  };
+}
+
 export const userRoutes = new Hono<AuthVars>()
   .use(requireAuth)
 
-  .get("/search", validate("query", z.object({ q: z.string().trim().min(1).max(60) })), async (c) => {
-    const viewerId = c.get("userId");
-    const wait = searchByAccount.hit(viewerId);
-    if (wait > 0) tooMany(wait);
-    const q = c.req.valid("query").q.replace(/^@/, "");
-    if (q.length < 2) return c.json({ users: [] as Person[] });
-    const pattern = q.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-    const isFriend = sql`exists (select 1 from ${friendships} where ${friendships.userId} = ${viewerId} and ${friendships.friendId} = ${profiles.id})`;
-    const rows = await db
-      .select({ id: profiles.id, username: profiles.username, displayName: profiles.displayName })
-      .from(profiles)
-      .where(
-        and(
-          ne(profiles.id, viewerId),
-          or(ilike(profiles.username, `${pattern}%`), ilike(profiles.displayName, `%${pattern}%`)),
-          or(eq(profiles.searchable, true), isFriend),
-          notBlockedWith(viewerId, profiles.id),
-        ),
-      )
-      // Exact username first, then username prefix matches, then name matches.
-      .orderBy(
-        sql`lower(${profiles.username}) = lower(${q}) desc`,
-        sql`lower(${profiles.username}) like lower(${`${pattern}%`}) desc`,
-        profiles.username,
-      )
-      .limit(20);
-    if (!rows.length) return c.json({ users: [] as Person[] });
-
-    const ids = rows.map((r) => r.id);
-    const [friendRows, requestRows] = await Promise.all([
-      db.select({ id: friendships.friendId }).from(friendships).where(and(eq(friendships.userId, viewerId), inArray(friendships.friendId, ids))),
-      db
-        .select({ from: friendRequests.fromUserId, to: friendRequests.toUserId })
-        .from(friendRequests)
+  .get(
+    "/search",
+    // Without ?q= it's the profile of someone whose username is "search".
+    async (c, next) => (c.req.query("q") === undefined ? c.json(await profileOf(c.get("userId"), "search")) : next()),
+    validate("query", z.object({ q: z.string().trim().min(1).max(60) })),
+    async (c) => {
+      const viewerId = c.get("userId");
+      const wait = searchByAccount.hit(viewerId);
+      if (wait > 0) tooMany(wait);
+      const q = c.req.valid("query").q.replace(/^@/, "");
+      if (q.length < 2) return c.json({ users: [] as Person[] });
+      const pattern = q.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+      const isFriend = sql`exists (select 1 from ${friendships} where ${friendships.userId} = ${viewerId} and ${friendships.friendId} = ${profiles.id})`;
+      const rows = await db
+        .select({ id: profiles.id, username: profiles.username, displayName: profiles.displayName })
+        .from(profiles)
         .where(
-          or(
-            and(eq(friendRequests.fromUserId, viewerId), inArray(friendRequests.toUserId, ids)),
-            and(eq(friendRequests.toUserId, viewerId), inArray(friendRequests.fromUserId, ids)),
+          and(
+            ne(profiles.id, viewerId),
+            or(ilike(profiles.username, `${pattern}%`), ilike(profiles.displayName, `%${pattern}%`)),
+            or(eq(profiles.searchable, true), isFriend),
+            notBlockedWith(viewerId, profiles.id),
           ),
-        ),
-    ]);
-    const friends = new Set(friendRows.map((r) => r.id));
-    const sent = new Set(requestRows.filter((r) => r.from === viewerId).map((r) => r.to));
-    const received = new Set(requestRows.filter((r) => r.to === viewerId).map((r) => r.from));
-    const people: Person[] = rows.map((r) => ({
-      ...toPublicUser(r),
-      relationship: friends.has(r.id) ? "friend" : sent.has(r.id) ? "requested" : received.has(r.id) ? "incoming" : "none",
-    }));
-    return c.json({ users: people });
-  })
+        )
+        // Exact username first, then username prefix matches, then name matches.
+        .orderBy(
+          sql`lower(${profiles.username}) = lower(${q}) desc`,
+          sql`lower(${profiles.username}) like lower(${`${pattern}%`}) desc`,
+          profiles.username,
+        )
+        .limit(20);
+      if (!rows.length) return c.json({ users: [] as Person[] });
 
-  .get("/:username", usernameParam, async (c) => {
-    const viewerId = c.get("userId");
-    const { user, relationship, requestId, canView, reviews } = await findVisibleUser(viewerId, c.req.valid("param").username);
-    const base = {
-      user: toPublicUser(user),
-      relationship,
-      requestId,
-      canView,
-      canRequest: relationship === "none" && user.allowFriendRequests,
-    };
-    if (!canView) {
-      const profile: Profile = { ...base, stats: EMPTY_STATS, topMovies: [], topShows: [], topBooks: [], topPicked: NO_PICKS, recentLiveShows: [] };
-      return c.json(profile);
-    }
-    const [[entryStats], live, topMovies, topShows, topBooks, recentLiveShows] = await Promise.all([
-      db
-        .select({
-          movies: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'movie')`.mapWith(Number),
-          series: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'tv')`.mapWith(Number),
-          books: sql<number>`count(*) filter (where ${titleEntries.mediaType} = 'book')`.mapWith(Number),
-        })
-        .from(titleEntries)
-        .where(eq(titleEntries.userId, user.id)),
-      liveStats(user.id),
-      profileTop(user.id, "movie"),
-      profileTop(user.id, "tv"),
-      profileTop(user.id, "book"),
-      listLiveShows(user.id, 6),
-    ]);
-    const profile: Profile = {
-      ...base,
-      stats: { ...entryStats, ...live },
-      topMovies: await withEntryCompanions(reviews ? topMovies.entries : topMovies.entries.map(withoutReview), viewerId, user.id),
-      topShows: await withEntryCompanions(reviews ? topShows.entries : topShows.entries.map(withoutReview), viewerId, user.id),
-      topBooks: await withEntryCompanions(reviews ? topBooks.entries : topBooks.entries.map(withoutReview), viewerId, user.id),
-      topPicked: { movie: topMovies.picked, tv: topShows.picked, book: topBooks.picked },
-      recentLiveShows: await withShowCompanions(reviews ? recentLiveShows : recentLiveShows.map(withoutNotes), viewerId, user.id),
-    };
-    return c.json(profile);
-  })
+      const ids = rows.map((r) => r.id);
+      const [friendRows, requestRows] = await Promise.all([
+        db.select({ id: friendships.friendId }).from(friendships).where(and(eq(friendships.userId, viewerId), inArray(friendships.friendId, ids))),
+        db
+          .select({ from: friendRequests.fromUserId, to: friendRequests.toUserId })
+          .from(friendRequests)
+          .where(
+            or(
+              and(eq(friendRequests.fromUserId, viewerId), inArray(friendRequests.toUserId, ids)),
+              and(eq(friendRequests.toUserId, viewerId), inArray(friendRequests.fromUserId, ids)),
+            ),
+          ),
+      ]);
+      const friends = new Set(friendRows.map((r) => r.id));
+      const sent = new Set(requestRows.filter((r) => r.from === viewerId).map((r) => r.to));
+      const received = new Set(requestRows.filter((r) => r.to === viewerId).map((r) => r.from));
+      const people: Person[] = rows.map((r) => ({
+        ...toPublicUser(r),
+        relationship: friends.has(r.id) ? "friend" : sent.has(r.id) ? "requested" : received.has(r.id) ? "incoming" : "none",
+      }));
+      return c.json({ users: people });
+    },
+  )
+
+  .get("/:username", usernameParam, async (c) => c.json(await profileOf(c.get("userId"), c.req.valid("param").username)))
 
   .get("/:username/entries", usernameParam, validate("query", z.object({ mediaType: mediaTypeSchema.optional() })), async (c) => {
     const viewerId = c.get("userId");

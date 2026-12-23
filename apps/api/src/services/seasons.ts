@@ -13,6 +13,7 @@ import {
 import { and, asc, desc, eq, ne, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db, type DB } from "../db/client";
+import { seasonListsLock, lockLists } from "../db/locks";
 import { seasonEntries, titles } from "../db/schema";
 import { getTitle } from "./titles";
 import { clearWatchedTitle } from "./watchlist-sync";
@@ -204,6 +205,7 @@ export async function createSeasonEntry(userId: string, input: CreateSeasonEntry
   const key: ListKey = { userId, titleId: title.id, tier: input.tier };
 
   return db.transaction(async (tx) => {
+    await lockLists(tx, seasonListsLock(userId, title.id));
     const [dupe] = await tx
       .select({ id: seasonEntries.id })
       .from(seasonEntries)
@@ -234,14 +236,25 @@ export async function createSeasonEntry(userId: string, input: CreateSeasonEntry
   });
 }
 
-export async function rerankSeasonEntry(userId: string, id: string, input: RerankSeasonEntryInput): Promise<SeasonEntryResult> {
-  if (input.aboveEntryId === id) throw new HTTPException(400, { message: "A season can't sit above itself" });
-  return db.transaction(async (tx) => {
-    const [current] = await tx
+/** Your ranking's show and reaction, read once that show's lists are locked (it may have just changed on another device). */
+async function lockedSeason(tx: Executor, userId: string, id: string) {
+  const read = () =>
+    tx
       .select({ titleId: seasonEntries.titleId, tier: seasonEntries.tier })
       .from(seasonEntries)
       .where(and(eq(seasonEntries.id, id), eq(seasonEntries.userId, userId)));
-    if (!current) throw new HTTPException(404, { message: "Season ranking not found" });
+  const [found] = await read();
+  if (!found) throw new HTTPException(404, { message: "Season ranking not found" });
+  await lockLists(tx, seasonListsLock(userId, found.titleId));
+  const [current] = await read();
+  if (!current) throw new HTTPException(404, { message: "Season ranking not found" });
+  return current;
+}
+
+export async function rerankSeasonEntry(userId: string, id: string, input: RerankSeasonEntryInput): Promise<SeasonEntryResult> {
+  if (input.aboveEntryId === id) throw new HTTPException(400, { message: "A season can't sit above itself" });
+  return db.transaction(async (tx) => {
+    const current = await lockedSeason(tx, userId, id);
 
     const oldKey: ListKey = { userId, titleId: current.titleId, tier: current.tier };
     const newKey: ListKey = { ...oldKey, tier: input.tier };
@@ -255,11 +268,7 @@ export async function rerankSeasonEntry(userId: string, id: string, input: Reran
 
 export async function deleteSeasonEntry(userId: string, id: string) {
   await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select({ titleId: seasonEntries.titleId, tier: seasonEntries.tier })
-      .from(seasonEntries)
-      .where(and(eq(seasonEntries.id, id), eq(seasonEntries.userId, userId)));
-    if (!current) throw new HTTPException(404, { message: "Season ranking not found" });
+    const current = await lockedSeason(tx, userId, id);
     await tx.delete(seasonEntries).where(eq(seasonEntries.id, id));
     await recomputeScores(tx, { userId, titleId: current.titleId, tier: current.tier });
   });

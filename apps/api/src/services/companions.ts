@@ -1,9 +1,10 @@
 import type { Companion, CompanionInput, Entry, LiveShow, PendingTag } from "@encore/shared";
-import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import { db } from "../db/client";
 import { friendships, liveShows, profiles, titleEntries, titles, venues, watchCompanions } from "../db/schema";
+import { notBlockedWith } from "../lib/social";
 import { toPublicUser } from "../lib/users";
 import { toTitleSummary } from "./titles";
 
@@ -136,6 +137,8 @@ async function companionsFor(kind: "entry" | "show", ids: string[], viewerId: st
       and(
         inArray(column, ids),
         isOwner ? undefined : and(isNotNull(watchCompanions.friendId), or(eq(watchCompanions.confirmed, true), eq(watchCompanions.friendId, viewerId))),
+        // Blocks hide people from each other everywhere, including on a third person's "watched with" list.
+        or(isNull(watchCompanions.friendId), notBlockedWith(viewerId, watchCompanions.friendId)),
       ),
     )
     .orderBy(watchCompanions.createdAt);
