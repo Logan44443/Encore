@@ -225,7 +225,7 @@ export function answerMixed(m: MixedComparison, answer: ComparisonAnswer): Mixed
     return isComparisonDone(state) ? { phase: "done", index: insertionIndex(state), asked } : { phase: "all", state, asked };
   }
   const mid = nextComparisonIndex(m.state);
-  // Too close to call with a same-genre title: it goes right above that one.
+  // Unsure (a tie) against a same-genre title: it goes right above that one.
   if (answer === "tie" && mid !== null) return { phase: "done", index: m.indexes[mid], asked };
   const state = answerComparison(m.state, answer);
   if (!isComparisonDone(state)) return { ...m, state, asked };
@@ -234,12 +234,6 @@ export function answerMixed(m: MixedComparison, answer: ComparisonAnswer): Mixed
   const lo = g > 0 ? m.indexes[g - 1] + 1 : m.lo;
   const hi = g < m.indexes.length ? m.indexes[g] : m.hi;
   return enterAllPhase(lo, hi, asked);
-}
-
-/** Stop asking about other genres: it goes in the middle of the titles still in question. */
-export function skipMixed(m: MixedComparison): MixedComparison {
-  if (m.phase !== "all") return m;
-  return { phase: "done", index: Math.floor((m.state.lo + m.state.hi) / 2), asked: m.asked };
 }
 
 export function isMixedDone(m: MixedComparison): boolean {

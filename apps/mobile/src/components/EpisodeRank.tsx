@@ -175,7 +175,7 @@ export function EpisodeRank({ tmdbId, queue, onFinished }: { tmdbId: number; que
               <ScoreBadge score={opponent.score} />
             </Pressable>
           </View>
-          <Button label="Too close to call" tone="ghost" onPress={() => answer("tie")} />
+          <Button label="Unsure" tone="ghost" onPress={() => answer("tie")} />
         </>
       )}
     </View>

@@ -6,7 +6,6 @@ import {
   isMixedDone,
   mixedInsertionIndex,
   mixedNextIndex,
-  skipMixed,
   startMixedComparison,
   averageScore,
   combineScores,
@@ -244,7 +243,7 @@ test("genre-first comparison stays inside lo/hi bounds", () => {
   }
 });
 
-test("a tie with a same-genre title goes right above it; skipping lands mid-range", () => {
+test("unsure (a tie) puts it right above the title on screen, in either round", () => {
   const list: [number, number][] = [
     [90, 1],
     [80, 2],
@@ -252,24 +251,19 @@ test("a tie with a same-genre title goes right above it; skipping lands mid-rang
     [60, 2],
     [50, 1],
   ];
-  let m = startMixedComparison(
-    list.map(([, g]) => g),
-    1,
-  );
+  const genres = list.map(([, g]) => g);
+  let m = startMixedComparison(genres, 1);
   // First question is a same-genre one.
   const first = mixedNextIndex(m)!;
   assert.equal(list[first][1], 1);
   const tied = answerMixed(m, "tie");
   assert.deepEqual([isMixedDone(tied), mixedInsertionIndex(tied)], [true, first]);
 
-  // Better than the 50 but worse than the 90, then skip the comedies: lands in the middle of 1..4.
-  m = startMixedComparison(
-    list.map(([, g]) => g),
-    1,
-  );
+  // Better than the 50 but worse than the 90, then unsure about the first title asked in round two.
+  m = startMixedComparison(genres, 1);
   while (m.phase === "genre") m = answerMixed(m, list[mixedNextIndex(m)!][0] === 90 ? "existing" : "new");
   assert.equal(m.phase, "all");
-  const skipped = skipMixed(m);
-  assert.ok(isMixedDone(skipped));
-  assert.equal(mixedInsertionIndex(skipped), 2);
+  const shown = mixedNextIndex(m)!;
+  const unsure = answerMixed(m, "tie");
+  assert.deepEqual([isMixedDone(unsure), mixedInsertionIndex(unsure)], [true, shown]);
 });

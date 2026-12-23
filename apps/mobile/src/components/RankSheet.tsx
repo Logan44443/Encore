@@ -10,7 +10,6 @@ import {
   isValidIsoDate,
   mixedInsertionIndex,
   mixedNextIndex,
-  skipMixed,
   startMixedComparison,
   type ComparisonAnswer,
   type MixedComparison,
@@ -235,10 +234,7 @@ export function RankSheet({
                   <CompareCard name={title.name} year={title.year} posterUrl={title.posterUrl} highlight onPress={() => answer("new")} />
                   <CompareCard name={opponent.title.name} year={opponent.title.year} posterUrl={opponent.title.posterUrl} onPress={() => answer("existing")} />
                 </View>
-                <Button label="Too close to call" tone="ghost" onPress={() => answer("tie")} />
-                {cmp?.phase === "all" && (
-                  <Button label="Unsure" tone="ghost" onPress={() => advance(skipMixed(cmp))} />
-                )}
+                <Button label="Unsure" tone="ghost" onPress={() => answer("tie")} />
               </>
             )}
           </View>

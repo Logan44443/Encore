@@ -5,7 +5,6 @@ import {
   isMixedDone,
   mixedInsertionIndex,
   mixedNextIndex,
-  skipMixed,
   startMixedComparison,
   type CatalogImport,
   type ComparisonAnswer,
@@ -348,10 +347,7 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
               onPress={() => !place.isPending && answer("existing")}
             />
           </View>
-          <Button label="Too close to call" tone="ghost" disabled={place.isPending} onPress={() => answer("tie")} />
-          {current.phase === "all" && (
-            <Button label="Unsure" tone="ghost" disabled={place.isPending} onPress={() => advance(skipMixed(current))} />
-          )}
+          <Button label="Unsure" tone="ghost" disabled={place.isPending} onPress={() => answer("tie")} />
         </>
       ) : (
         <Muted>Saving…</Muted>
