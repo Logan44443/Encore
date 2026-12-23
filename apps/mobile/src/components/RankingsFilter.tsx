@@ -2,9 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Tier } from "@encore/shared";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { activeFilterCount, toggle, type GenreOption, type RankingFilters } from "../rankingFilters";
+import { activeFilterCount, NO_FILTERS, toggle, type GenreOption, type RankingFilters, type RankingSort } from "../rankingFilters";
 import { colors } from "../theme";
-import { Button, Chip, Muted } from "./ui";
+import { Button, Chip, Muted, Segmented } from "./ui";
+
+const SORT_OPTIONS: { value: RankingSort; label: string }[] = [
+  { value: "score", label: "Score" },
+  { value: "title", label: "Title A–Z" },
+];
 
 const TIER_OPTIONS: { value: Tier; label: string }[] = [
   { value: "liked", label: "Liked" },
@@ -38,7 +43,7 @@ export function ActiveFilters({ filters, genres, onClear }: { filters: RankingFi
   if (activeFilterCount(filters) === 0) return null;
   const genreNames = filters.genres.map((id) => genres.find((g) => g.id === id)?.name).filter(Boolean);
   const tierNames = TIER_OPTIONS.filter((t) => filters.tiers.includes(t.value)).map((t) => t.label);
-  const summary = [genreNames.join(", "), tierNames.join(", ")].filter(Boolean).join(" · ");
+  const summary = [filters.sort === "title" ? "A–Z" : "", genreNames.join(", "), tierNames.join(", ")].filter(Boolean).join(" · ");
   return (
     <View style={styles.summary}>
       <Text style={styles.summaryText} numberOfLines={1}>
@@ -51,7 +56,7 @@ export function ActiveFilters({ filters, genres, onClear }: { filters: RankingFi
   );
 }
 
-/** Pick any mix of genres and reactions; the list behind updates as you tap. */
+/** Sort, and pick any mix of genres and reactions; the list behind updates as you tap. */
 export function FilterSheet({
   visible,
   filters,
@@ -77,7 +82,7 @@ export function FilterSheet({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.header}>
-          <Pressable onPress={() => onChange({ genres: [], tiers: [] })} disabled={!any} hitSlop={12}>
+          <Pressable onPress={() => onChange(NO_FILTERS)} disabled={!any} hitSlop={12}>
             <Text style={[styles.reset, !any && { color: colors.line }]}>Clear all</Text>
           </Pressable>
           <Text style={styles.title}>Filter</Text>
@@ -86,6 +91,11 @@ export function FilterSheet({
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ gap: 20, paddingBottom: 8 }} alwaysBounceVertical={false}>
+          <View style={styles.section}>
+            <Text style={styles.label}>Sort by</Text>
+            <Segmented options={SORT_OPTIONS} value={filters.sort} onChange={(sort) => onChange({ ...filters, sort })} />
+            {filters.sort === "title" ? <Muted>Rank numbers still show where each title ranks by score.</Muted> : null}
+          </View>
           <View style={styles.section}>
             <Text style={styles.label}>How you felt</Text>
             <View style={styles.chips}>
