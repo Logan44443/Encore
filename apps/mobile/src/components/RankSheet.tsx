@@ -186,8 +186,8 @@ export function RankSheet({
           <View style={{ gap: 12 }}>
             <Text style={styles.h2}>Which genre should it compete in?</Text>
             <Muted>
-              It'll be compared against your other {genre.toLowerCase()} picks first, then a few {NOUN[title.mediaType]}s from other
-              genres that land near it.
+              It'll be compared against your other {genre.toLowerCase()} picks first, then against the {NOUN[title.mediaType]}s
+              ranked around that spot.
             </Muted>
             <View style={styles.wrap}>
               {genreOptions.map((g) => (
@@ -224,7 +224,7 @@ export function RankSheet({
             <Text style={styles.h2}>Which did you like more?</Text>
             <Muted>
               {cmp && candidates.length > 0
-                ? `Question ${cmp.asked + 1} · ${cmp.phase === "all" ? `against other genres` : genre}`
+                ? `Question ${cmp.asked + 1} · ${cmp.phase === "all" ? "narrowing it down" : genre}`
                 : "Loading your list…"}
             </Muted>
             <ErrorText error={candidatesQuery.error ?? save.error} />
@@ -237,7 +237,7 @@ export function RankSheet({
                 </View>
                 <Button label="Too close to call" tone="ghost" onPress={() => answer("tie")} />
                 {cmp?.phase === "all" && (
-                  <Button label="Skip the other genres" tone="ghost" onPress={() => advance(skipMixed(cmp))} />
+                  <Button label="Unsure" tone="ghost" onPress={() => advance(skipMixed(cmp))} />
                 )}
               </>
             )}
