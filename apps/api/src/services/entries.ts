@@ -29,10 +29,14 @@ import { clearWatchedTitle } from "./watchlist-sync";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Executor = DB | Tx;
 
+/**
+ * One ranking list: every title of one media type you gave one reaction,
+ * whatever its genre. A title's genre only decides which titles it's compared
+ * against first (see startMixedComparison in @encore/shared).
+ */
 interface ListKey {
   userId: string;
   mediaType: MediaType;
-  genreId: number;
   tier: Tier;
 }
 
@@ -45,7 +49,6 @@ function inList(key: ListKey, excludeId?: string): SQL {
   return and(
     eq(titleEntries.userId, key.userId),
     eq(titleEntries.mediaType, key.mediaType),
-    eq(titleEntries.genreId, key.genreId),
     eq(titleEntries.tier, key.tier),
     excludeId ? ne(titleEntries.id, excludeId) : undefined,
   )!;
@@ -86,7 +89,7 @@ async function renormalize(tx: Executor, key: ListKey) {
     UPDATE title_entries AS e SET position = s.rn * ${POSITION_GAP}
     FROM (
       SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) AS rn FROM title_entries
-      WHERE user_id = ${key.userId} AND media_type = ${key.mediaType} AND genre_id = ${key.genreId} AND tier = ${key.tier}
+      WHERE user_id = ${key.userId} AND media_type = ${key.mediaType} AND tier = ${key.tier}
     ) AS s
     WHERE e.id = s.id`);
 }
@@ -104,7 +107,12 @@ async function recomputeScores(tx: Executor, key: ListKey) {
 /** Rescores a list already read in ranking order. */
 async function writeScores(tx: Executor, tier: Tier, rows: { id: string; userScore: number | null }[]) {
   if (rows.length === 0) return;
-  const scores = scoreList(tier, rows.map((r) => r.userScore));
+  // A score set with the slider only holds while the list is too short to compare against.
+  // After that, every title's score comes from its place in the list.
+  const scores = scoreList(
+    tier,
+    rows.map((r) => (rows.length > SET_SCORE_BELOW ? null : r.userScore)),
+  );
   const values = sql.join(
     rows.map((r, i) => sql`(${r.id}::uuid, ${scores[i]}::real)`),
     sql`, `,
@@ -309,13 +317,13 @@ export async function rankCandidates(key: ListKey, excludeEntryId?: string): Pro
   const rows = await selectEntries(db)
     .where(inList(key, excludeEntryId))
     .orderBy(asc(titleEntries.position), asc(titleEntries.id));
-  return rows.map((r) => ({ entryId: r.id, title: toTitleSummary(r), score: r.score }));
+  return rows.map((r) => ({ entryId: r.id, title: toTitleSummary(r), score: r.score, genreId: r.genreId }));
 }
 
 export async function createEntry(userId: string, input: CreateEntryInput): Promise<EntryResult> {
   assertGenre(input.mediaType, input.genreId);
   const title = await getTitle(input.mediaType, input.tmdbId);
-  const key: ListKey = { userId, mediaType: input.mediaType, genreId: input.genreId, tier: input.tier };
+  const key: ListKey = { userId, mediaType: input.mediaType, tier: input.tier };
   const companions = input.companions ? await resolveCompanions(userId, input.companions) : null;
 
   const result = await db.transaction(async (tx) => {
@@ -375,7 +383,7 @@ export async function importRatedEntry(
   input: { tier: Tier; stars: number; watchedAt: string | null; review: string | null; createdAt: Date | null },
 ): Promise<boolean> {
   const genreId = importGenreFor(title);
-  const key: ListKey = { userId, mediaType: title.mediaType, genreId, tier: input.tier };
+  const key: ListKey = { userId, mediaType: title.mediaType, tier: input.tier };
   // Imports are mostly waiting on the database, so independent queries are sent together (postgres.js pipelines
   // them on the transaction's connection): about 5 round trips per film instead of 10.
   return db.transaction(async (tx) => {
@@ -440,8 +448,8 @@ export async function rerankEntry(userId: string, id: string, input: RerankEntry
   return db.transaction(async (tx) => {
     const current = await getEntryOrThrow(tx, userId, id);
     assertGenre(current.title.mediaType, input.genreId);
-    const oldKey: ListKey = { userId, mediaType: current.title.mediaType, genreId: current.genreId, tier: current.tier };
-    const newKey: ListKey = { ...oldKey, genreId: input.genreId, tier: input.tier };
+    const oldKey: ListKey = { userId, mediaType: current.title.mediaType, tier: current.tier };
+    const newKey: ListKey = { ...oldKey, tier: input.tier };
 
     const userScore = roundScore(input.score);
     const aboveEntryId = userScore === null ? input.aboveEntryId : await placeBySetScore(tx, newKey, userScore, id);
@@ -449,10 +457,10 @@ export async function rerankEntry(userId: string, id: string, input: RerankEntry
     const position = await positionFor(tx, newKey, aboveEntryId, id);
     await tx
       .update(titleEntries)
-      .set({ genreId: newKey.genreId, tier: newKey.tier, position, userScore, comparePending: false })
+      .set({ genreId: input.genreId, tier: newKey.tier, position, userScore, comparePending: false })
       .where(eq(titleEntries.id, id));
     await recomputeScores(tx, newKey);
-    if (oldKey.genreId !== newKey.genreId || oldKey.tier !== newKey.tier) await recomputeScores(tx, oldKey);
+    if (oldKey.tier !== newKey.tier) await recomputeScores(tx, oldKey);
     return withRank(tx, userId, await getEntryOrThrow(tx, userId, id));
   });
 }
@@ -481,20 +489,19 @@ export async function deleteEntry(userId: string, id: string) {
   await db.transaction(async (tx) => {
     const current = await getEntryOrThrow(tx, userId, id);
     await tx.delete(titleEntries).where(eq(titleEntries.id, id));
-    await recomputeScores(tx, { userId, mediaType: current.title.mediaType, genreId: current.genreId, tier: current.tier });
+    await recomputeScores(tx, { userId, mediaType: current.title.mediaType, tier: current.tier });
   });
 }
 
 /** Rescores the lists a migration queued in private.rescore_lists (scoreList only runs here), then clears the queue. */
 export async function rescoreQueuedLists() {
   await db.transaction(async (tx) => {
-    const queued = (await tx.execute(sql`DELETE FROM private.rescore_lists RETURNING user_id, media_type, genre_id, tier`)) as unknown as {
+    const queued = (await tx.execute(sql`DELETE FROM private.rescore_lists RETURNING user_id, media_type, tier`)) as unknown as {
       user_id: string;
       media_type: MediaType;
-      genre_id: number;
       tier: Tier;
     }[];
-    for (const q of queued) await recomputeScores(tx, { userId: q.user_id, mediaType: q.media_type, genreId: q.genre_id, tier: q.tier });
+    for (const q of queued) await recomputeScores(tx, { userId: q.user_id, mediaType: q.media_type, tier: q.tier });
   });
 }
 
@@ -542,16 +549,16 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
         and(
           eq(titleEntries.userId, userId),
           eq(titleEntries.mediaType, mediaType),
-          sql`(${titleEntries.genreId}, ${titleEntries.tier}) IN (
-            SELECT genre_id, tier FROM title_entries
+          sql`${titleEntries.tier} IN (
+            SELECT tier FROM title_entries
             WHERE user_id = ${userId} AND media_type = ${mediaType} AND compare_pending)`,
         ),
       )
-      .orderBy(asc(titleEntries.genreId), tierOrder, asc(titleEntries.position), asc(titleEntries.id));
+      .orderBy(tierOrder, asc(titleEntries.position), asc(titleEntries.id));
     const lists: (typeof rows)[] = [];
     for (const r of rows) {
       const last = lists.at(-1);
-      if (last && last[0].genreId === r.genreId && last[0].tier === r.tier) last.push(r);
+      if (last && last[0].tier === r.tier) last.push(r);
       else lists.push([r]);
     }
     const starsOf = (r: (typeof rows)[number]) => r.importStars ?? r.score / 2;
@@ -573,7 +580,7 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
           quiet.push(r.id);
         } else {
           // Its known place isn't where it sits (something was moved out of star order): move it there.
-          move ??= { key: { userId, mediaType, genreId: r.genreId, tier: r.tier }, id: r.id, aboveEntryId: others[lo - 1]?.id ?? null };
+          move ??= { key: { userId, mediaType, tier: r.tier }, id: r.id, aboveEntryId: others[lo - 1]?.id ?? null };
         }
       }
     }
@@ -589,7 +596,7 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
     const waiting = rows.filter((r) => !settled.has(r.id));
     const first = waiting[0];
     if (!first) return { remaining: 0, next: null };
-    const others = rows.filter((o) => o.genreId === first.genreId && o.tier === first.tier && settled.has(o.id));
+    const others = rows.filter((o) => o.tier === first.tier && settled.has(o.id));
     const stars = starsOf(first);
     return {
       remaining: waiting.length,
@@ -600,7 +607,7 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
         genreId: first.genreId,
         genreName: genreName(mediaType, first.genreId),
         tier: first.tier,
-        candidates: others.map((o) => ({ entryId: o.id, title: toTitleSummary(o), score: o.score })),
+        candidates: others.map((o) => ({ entryId: o.id, title: toTitleSummary(o), score: o.score, genreId: o.genreId })),
         ...starBounds(stars, others.map((o) => o.importStars)),
       },
     };
@@ -616,7 +623,7 @@ export async function placeImportedEntry(
 ): Promise<ImportCompareState> {
   await db.transaction(async (tx) => {
     const [entry] = await tx
-      .select({ genreId: titleEntries.genreId, tier: titleEntries.tier })
+      .select({ tier: titleEntries.tier })
       .from(titleEntries)
       .where(
         and(
@@ -628,7 +635,7 @@ export async function placeImportedEntry(
       )
       .for("update");
     if (!entry) throw new HTTPException(409, { message: "That one's already been compared. Here's the next." });
-    const key: ListKey = { userId, mediaType, genreId: entry.genreId, tier: entry.tier };
+    const key: ListKey = { userId, mediaType, tier: entry.tier };
     if (aboveEntryId) {
       const [above] = await tx
         .select({ pending: titleEntries.comparePending })

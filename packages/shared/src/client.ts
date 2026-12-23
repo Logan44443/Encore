@@ -218,7 +218,7 @@ export function createApiClient({
     entries: {
       list: (query: { mediaType?: MediaType; genreId?: number } = {}) =>
         request<{ entries: Entry[] }>("GET", p("/entries"), { query }),
-      candidates: (query: { mediaType: MediaType; genreId: number; tier: Tier; excludeEntryId?: string }) =>
+      candidates: (query: { mediaType: MediaType; genreId?: number; tier: Tier; excludeEntryId?: string }) =>
         request<{ candidates: RankCandidate[] }>("GET", p("/entries/candidates"), { query }),
       create: (body: CreateEntryInput) => request<EntryResult>("POST", p("/entries"), { body }),
       update: (id: string, body: UpdateEntryInput) =>

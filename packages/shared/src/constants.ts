@@ -18,7 +18,7 @@ export const TIER_RANGES: Record<Tier, { min: number; max: number }> = {
 };
 
 /**
- * While a genre + tier list holds fewer than this many other titles, you set the
+ * While a ranking list (one media type and reaction) holds fewer than this many other titles, you set the
  * new title's score yourself with a slider instead of answering comparisons.
  */
 export const SET_SCORE_BELOW = 2;

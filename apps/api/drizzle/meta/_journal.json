@@ -36,6 +36,13 @@
       "when": 1797359086431,
       "tag": "0004_profile_picks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0005_lists_across_genres",
+      "breakpoints": true
     }
   ]
 }

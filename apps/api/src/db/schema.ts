@@ -129,8 +129,8 @@ export const titles = pgTable(
 );
 
 /**
- * One row per (user, title): its place in the (media type, genre, tier)
- * ranking. `position` is a fractional index (ascending = better) so inserts
+ * One row per (user, title): its place in the (media type, tier) ranking,
+ * which holds every genre (`genreId` is the genre it's compared within first). `position` is a fractional index (ascending = better) so inserts
  * touch one row; `score` is denormalised and recomputed per list after each
  * change so reads are a plain SELECT. The review is in `entryReviews`.
  */
@@ -165,7 +165,7 @@ export const titleEntries = pgTable(
   (t) => [
     unique("title_entries_user_title_unique").on(t.userId, t.titleId),
     uniqueIndex("entries_profile_pick_idx").on(t.userId, t.mediaType, t.profilePick),
-    index("entries_rank_list_idx").on(t.userId, t.mediaType, t.genreId, t.tier, t.position),
+    index("entries_rank_list_idx").on(t.userId, t.mediaType, t.tier, t.position),
     index("entries_user_score_idx").on(t.userId, t.mediaType, t.score),
     index("entries_trending_idx").on(t.mediaType, t.createdAt),
     index("entries_title_idx").on(t.titleId),

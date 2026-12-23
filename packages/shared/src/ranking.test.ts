@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   answerComparison,
+  answerMixed,
+  isMixedDone,
+  mixedInsertionIndex,
+  mixedNextIndex,
+  skipMixed,
+  startMixedComparison,
   averageScore,
   combineScores,
   insertionIndex,
@@ -168,4 +174,102 @@ test("a title picked over the lower of two tied titles stays above it (Dune regr
     ranked.map((r) => r.name),
     ["Dune: Part Two", "Dune: Part Three", "Dune", "Catching Fire"],
   );
+});
+
+/** Runs a genre-first comparison, answering by `value` against a best → worst list of [value, genre]. */
+function rankMixed(list: [number, number][], value: number, genre: number, lo?: number, hi?: number) {
+  let m = startMixedComparison(
+    list.map(([, g]) => g),
+    genre,
+    lo,
+    hi,
+  );
+  const askedAbout: number[] = [];
+  let idx: number | null;
+  while ((idx = mixedNextIndex(m)) !== null) {
+    askedAbout.push(idx);
+    m = answerMixed(m, value > list[idx][0] ? "new" : "existing");
+  }
+  assert.ok(isMixedDone(m));
+  return { index: mixedInsertionIndex(m), askedAbout, asked: m.asked };
+}
+
+test("genre-first comparison asks its own genre first, then only the other genres in between", () => {
+  // Sci-Fi = 1, Comedy = 2. Best → worst.
+  const list: [number, number][] = [
+    [95, 1], // Dune: Part Two
+    [90, 2], // a comedy
+    [85, 2], // a comedy
+    [80, 1], // Dune
+    [70, 2],
+    [60, 1],
+  ];
+  const { index, askedAbout } = rankMixed(list, 87, 1);
+  assert.equal(index, 2);
+  // Sci-Fi titles first (0, 3, 5 in some order), then only the comedies between Part Two and Dune.
+  const firstOther = askedAbout.findIndex((i) => list[i][1] !== 1);
+  assert.ok(askedAbout.slice(0, firstOther).every((i) => list[i][1] === 1));
+  assert.ok(askedAbout.slice(firstOther).every((i) => i === 1 || i === 2));
+});
+
+test("genre-first comparison always lands in the true spot of the whole list", () => {
+  for (let trial = 0; trial < 500; trial++) {
+    const n = Math.floor(Math.random() * 40);
+    const list: [number, number][] = Array.from({ length: n }, () => [Math.random(), Math.floor(Math.random() * 4)]);
+    list.sort((a, b) => b[0] - a[0]);
+    const value = Math.random();
+    const genre = Math.floor(Math.random() * 4);
+    const { index, asked } = rankMixed(list, value, genre);
+    assert.equal(index, list.filter(([v]) => v > value).length);
+    // At most one binary search over its genre plus one over the rest.
+    const same = list.filter(([, g]) => g === genre).length;
+    assert.ok(asked <= maxComparisons(same) + maxComparisons(n - same), `asked ${asked} for ${n}`);
+  }
+});
+
+test("genre-first comparison stays inside lo/hi bounds", () => {
+  for (let trial = 0; trial < 300; trial++) {
+    const n = 1 + Math.floor(Math.random() * 30);
+    const list: [number, number][] = Array.from({ length: n }, () => [Math.random(), Math.floor(Math.random() * 3)]);
+    list.sort((a, b) => b[0] - a[0]);
+    const lo = Math.floor(Math.random() * n);
+    const hi = lo + Math.floor(Math.random() * (n - lo + 1));
+    // A value that truly belongs between lo and hi.
+    const above = lo > 0 ? list[lo - 1][0] : 1;
+    const below = hi < n ? list[hi][0] : 0;
+    const value = below + Math.random() * (above - below);
+    const { index, askedAbout } = rankMixed(list, value, Math.floor(Math.random() * 3), lo, hi);
+    assert.ok(askedAbout.every((i) => i >= lo && i < hi));
+    assert.equal(index, list.filter(([v]) => v > value).length);
+  }
+});
+
+test("a tie with a same-genre title goes right above it; skipping lands mid-range", () => {
+  const list: [number, number][] = [
+    [90, 1],
+    [80, 2],
+    [70, 2],
+    [60, 2],
+    [50, 1],
+  ];
+  let m = startMixedComparison(
+    list.map(([, g]) => g),
+    1,
+  );
+  // First question is a same-genre one.
+  const first = mixedNextIndex(m)!;
+  assert.equal(list[first][1], 1);
+  const tied = answerMixed(m, "tie");
+  assert.deepEqual([isMixedDone(tied), mixedInsertionIndex(tied)], [true, first]);
+
+  // Better than the 50 but worse than the 90, then skip the comedies: lands in the middle of 1..4.
+  m = startMixedComparison(
+    list.map(([, g]) => g),
+    1,
+  );
+  while (m.phase === "genre") m = answerMixed(m, list[mixedNextIndex(m)!][0] === 90 ? "existing" : "new");
+  assert.equal(m.phase, "all");
+  const skipped = skipMixed(m);
+  assert.ok(isMixedDone(skipped));
+  assert.equal(mixedInsertionIndex(skipped), 2);
 });

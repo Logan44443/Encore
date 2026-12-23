@@ -176,3 +176,78 @@ export function slotPosition(positions: readonly number[], aboveIndex: number): 
   if (next - above < MIN_POSITION_GAP) return null;
   return (above + next) / 2;
 }
+
+/**
+ * Genre first, then everything else. A ranking list holds every title with one
+ * reaction, whatever its genre. A new title is first compared only against the
+ * titles in its own genre, which finds the two same-genre titles it sits
+ * between. Then it's compared against the other-genre titles between those two,
+ * so it ends up in the right place in the whole list while the first questions
+ * stay apples to apples. Its order among its own genre is always what you said.
+ *
+ * Indexes are into the full list of candidates (best → worst). `lo`/`hi` can
+ * narrow the questions to part of the list, like an import's star bounds.
+ */
+export type MixedComparison =
+  | { phase: "genre"; indexes: number[]; state: ComparisonState; lo: number; hi: number; asked: number }
+  | { phase: "all"; state: ComparisonState; asked: number }
+  | { phase: "done"; index: number; asked: number };
+
+function enterAllPhase(lo: number, hi: number, asked: number): MixedComparison {
+  return lo >= hi ? { phase: "done", index: lo, asked } : { phase: "all", state: startComparisonBetween(lo, hi), asked };
+}
+
+export function startMixedComparison(
+  candidateGenres: readonly number[],
+  genreId: number,
+  lo = 0,
+  hi = candidateGenres.length,
+): MixedComparison {
+  const indexes: number[] = [];
+  for (let i = lo; i < hi; i++) if (candidateGenres[i] === genreId) indexes.push(i);
+  if (indexes.length === 0) return enterAllPhase(lo, hi, 0);
+  return { phase: "genre", indexes, state: startComparison(indexes.length), lo, hi, asked: 0 };
+}
+
+/** Index of the candidate to compare against next, or null when finished. */
+export function mixedNextIndex(m: MixedComparison): number | null {
+  if (m.phase === "done") return null;
+  const i = nextComparisonIndex(m.state);
+  if (i === null) return null;
+  return m.phase === "genre" ? m.indexes[i] : i;
+}
+
+export function answerMixed(m: MixedComparison, answer: ComparisonAnswer): MixedComparison {
+  if (m.phase === "done") return m;
+  const asked = m.asked + 1;
+  if (m.phase === "all") {
+    const state = answerComparison(m.state, answer);
+    return isComparisonDone(state) ? { phase: "done", index: insertionIndex(state), asked } : { phase: "all", state, asked };
+  }
+  const mid = nextComparisonIndex(m.state);
+  // Too close to call with a same-genre title: it goes right above that one.
+  if (answer === "tie" && mid !== null) return { phase: "done", index: m.indexes[mid], asked };
+  const state = answerComparison(m.state, answer);
+  if (!isComparisonDone(state)) return { ...m, state, asked };
+  // Its place among its genre is known: now the other-genre titles between its two same-genre neighbours.
+  const g = insertionIndex(state);
+  const lo = g > 0 ? m.indexes[g - 1] + 1 : m.lo;
+  const hi = g < m.indexes.length ? m.indexes[g] : m.hi;
+  return enterAllPhase(lo, hi, asked);
+}
+
+/** Stop asking about other genres: it goes in the middle of the titles still in question. */
+export function skipMixed(m: MixedComparison): MixedComparison {
+  if (m.phase !== "all") return m;
+  return { phase: "done", index: Math.floor((m.state.lo + m.state.hi) / 2), asked: m.asked };
+}
+
+export function isMixedDone(m: MixedComparison): boolean {
+  return m.phase === "done";
+}
+
+/** Final insertion index into the full candidate list, once done. */
+export function mixedInsertionIndex(m: MixedComparison): number {
+  if (m.phase === "done") return m.index;
+  return m.phase === "all" ? m.state.lo : m.lo;
+}
