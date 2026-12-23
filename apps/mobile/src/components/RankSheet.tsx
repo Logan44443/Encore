@@ -29,12 +29,13 @@ import { api } from "../api";
 import { draftsToInput, type CompanionDraft } from "../companions";
 import { doneVerb, formatEpisode, localToday } from "../format";
 import { colors, scoreColor, tierColor } from "../theme";
+import { episodeCount } from "../tv";
 import { CompanionPicker } from "./CompanionPicker";
 import { DateField } from "./DateField";
 import { Poster } from "./Poster";
 import { ScoreSlider } from "./ScoreSlider";
 import { SeasonRank } from "./SeasonRank";
-import { Button, Chip, ErrorText, Loading, Muted, ScoreBadge } from "./ui";
+import { Button, Chip, ErrorText, Loading, Muted, ScoreBadge, sheetPaddingTop } from "./ui";
 
 type Step = "genre" | "tier" | "compare" | "score" | "details" | "seasons" | "done";
 
@@ -60,7 +61,7 @@ export function watchedAtError(value: string): string | null {
 
 export function RankSheet({
   title,
-  existing,
+  existing: current,
   initialCompanions,
   onClose,
 }: {
@@ -70,6 +71,8 @@ export function RankSheet({
   initialCompanions?: CompanionDraft[];
   onClose: () => void;
 }) {
+  // Fixed when the sheet opens: saving a new ranking refreshes the title, which would turn this into a re-rank halfway through.
+  const [existing] = useState(current);
   // Only genres the API ranks in; a catalog genre outside the list would be rejected on save.
   const known = title.genres.filter((g) => genresFor(title.mediaType).some((k) => k.id === g.id));
   const genreOptions = known.length > 0 ? known : genresFor(title.mediaType);
@@ -81,6 +84,7 @@ export function RankSheet({
   /** Score set with the slider; only used while the list is too small to compare against. */
   const [score, setScore] = useState<number | null>(null);
   const [details, setDetails] = useState<EntryDetails>(() => emptyDetails(initialCompanions));
+  const patchDetails = (patch: Partial<EntryDetails>) => setDetails((d) => ({ ...d, ...patch }));
   const [result, setResult] = useState<EntryResult | null>(null);
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -171,7 +175,7 @@ export function RankSheet({
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.ink }}
-        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, gap: 12 }}
+        contentContainerStyle={{ padding: 20, paddingTop: sheetPaddingTop(insets.top), paddingBottom: insets.bottom + 24, gap: 12 }}
         keyboardShouldPersistTaps="handled"
         // "Your thoughts" opens the keyboard over Save: let the sheet scroll above it, and drag down to close it.
         keyboardDismissMode="interactive"
@@ -295,14 +299,14 @@ export function RankSheet({
               placeholder="What stood out?"
               placeholderTextColor={colors.muted}
               value={details.review}
-              onChangeText={(review) => setDetails({ ...details, review })}
+              onChangeText={(review) => patchDetails({ review })}
             />
             <Text style={styles.label}>{doneVerb(title.mediaType)} on</Text>
-            <DateField value={details.watchedAt} onChange={(watchedAt) => setDetails({ ...details, watchedAt })} noFuture />
+            <DateField value={details.watchedAt} onChange={(watchedAt) => patchDetails({ watchedAt })} noFuture />
             <CompanionPicker
               label={`${doneVerb(title.mediaType)} with`}
               value={details.companions}
-              onChange={(companions) => setDetails({ ...details, companions })}
+              onChange={(companions) => patchDetails({ companions })}
             />
             {title.mediaType === "tv" && title.seasons.length > 0 && (
               <>
@@ -311,14 +315,14 @@ export function RankSheet({
                   tmdbId={title.tmdbId}
                   seasons={title.seasons}
                   value={details.favoriteEpisode}
-                  onChange={(favoriteEpisode) => setDetails({ ...details, favoriteEpisode })}
+                  onChange={(favoriteEpisode) => patchDetails({ favoriteEpisode })}
                 />
                 <EpisodeField
                   label="Least favorite episode"
                   tmdbId={title.tmdbId}
                   seasons={title.seasons}
                   value={details.leastFavoriteEpisode}
-                  onChange={(leastFavoriteEpisode) => setDetails({ ...details, leastFavoriteEpisode })}
+                  onChange={(leastFavoriteEpisode) => patchDetails({ leastFavoriteEpisode })}
                 />
               </>
             )}
@@ -459,7 +463,7 @@ export function EpisodeField({
                 <Text style={{ color: colors.text, fontWeight: "700" }}>
                   {s.seasonNumber === 0 ? s.name : `Season ${s.seasonNumber}`}
                 </Text>
-                <Text style={styles.meta}>{s.episodeCount} episodes</Text>
+                <Text style={styles.meta}>{episodeCount(s.episodeCount)}</Text>
               </Pressable>
             ))
           ) : episodes.isLoading ? (

@@ -1,15 +1,36 @@
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { AppState } from "react-native";
+import { AppState, Pressable } from "react-native";
 import { AuthProvider } from "@/auth";
-import { headerOptions } from "@/theme";
+import { colors, headerOptions } from "@/theme";
 
 const client = new QueryClient();
 
 // React Query only knows about browser tabs. Tell it when the app comes back to the foreground, so the
 // inbox bell, friends' activity and the rest refresh instead of showing what was loaded at launch.
 AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+
+/**
+ * Screens that slide up over the app. They have no Back button, so they need their own Close,
+ * and swiping them down is safe: it's vertical, unlike the edge swipes headerOptions turns off.
+ * Only for screens that lead nowhere else: a page opened from one becomes a sheet too, without a way back.
+ */
+const modalOptions = {
+  presentation: "modal" as const,
+  gestureEnabled: true,
+  headerLeft: () => (
+    <Pressable
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+    >
+      <Ionicons name="close" color={colors.text} size={24} />
+    </Pressable>
+  ),
+};
 
 export default function RootLayout() {
   return (
@@ -18,9 +39,9 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <Stack screenOptions={headerOptions}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Back" }} />
-          <Stack.Screen name="login" options={{ title: "Sign in", presentation: "modal" }} />
-          <Stack.Screen name="register" options={{ title: "Join Encore", presentation: "modal" }} />
-          <Stack.Screen name="forgot-password" options={{ title: "Reset password", presentation: "modal" }} />
+          <Stack.Screen name="login" options={{ ...modalOptions, title: "Sign in" }} />
+          <Stack.Screen name="register" options={{ ...modalOptions, title: "Join Encore" }} />
+          <Stack.Screen name="forgot-password" options={{ ...modalOptions, title: "Reset password" }} />
           <Stack.Screen name="recommended" options={{ title: "Recommended for you" }} />
           <Stack.Screen name="country" options={{ title: "Streaming country" }} />
           <Stack.Screen name="services" options={{ title: "My services" }} />
@@ -42,12 +63,12 @@ export default function RootLayout() {
           <Stack.Screen name="inbox" options={{ title: "Inbox" }} />
           <Stack.Screen name="activity" options={{ title: "From friends" }} />
           <Stack.Screen name="compare/[username]" options={{ title: "Compare" }} />
-          <Stack.Screen name="report" options={{ title: "Report", presentation: "modal" }} />
-          <Stack.Screen name="import-letterboxd" options={{ title: "Letterboxd", presentation: "modal" }} />
-          <Stack.Screen name="import-goodreads" options={{ title: "Goodreads", presentation: "modal" }} />
-          <Stack.Screen name="guidelines" options={{ title: "Community guidelines", presentation: "modal" }} />
-          <Stack.Screen name="privacy-policy" options={{ title: "Privacy policy", presentation: "modal" }} />
-          <Stack.Screen name="credits" options={{ title: "Credits", presentation: "modal" }} />
+          <Stack.Screen name="report" options={{ ...modalOptions, title: "Report" }} />
+          <Stack.Screen name="import-letterboxd" options={{ title: "Letterboxd" }} />
+          <Stack.Screen name="import-goodreads" options={{ title: "Goodreads" }} />
+          <Stack.Screen name="guidelines" options={{ ...modalOptions, title: "Community guidelines" }} />
+          <Stack.Screen name="privacy-policy" options={{ ...modalOptions, title: "Privacy policy" }} />
+          <Stack.Screen name="credits" options={{ ...modalOptions, title: "Credits" }} />
         </Stack>
       </AuthProvider>
     </QueryClientProvider>

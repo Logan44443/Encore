@@ -39,7 +39,8 @@ async function persist(key: string, slot: Slot) {
   try {
     await db
       .insert(cacheEntries)
-      .values({ key, value: slot.value as object, fetchedAt })
+      // "Nothing found" is worth remembering too, but a plain null would be SQL NULL, which the column rejects.
+      .values({ key, value: slot.value === null ? sql`'null'::jsonb` : (slot.value as object), fetchedAt })
       .onConflictDoUpdate({ target: cacheEntries.key, set: { value: sql`excluded.value`, fetchedAt } });
   } catch (err) {
     console.warn(`[cache] could not persist ${key}: ${(err as Error).message}`);

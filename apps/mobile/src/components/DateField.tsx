@@ -52,14 +52,21 @@ export function DateField({
   return (
     <View style={{ gap: 6 }}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <Pressable style={styles.input} onPress={show} accessibilityRole="button" accessibilityLabel={`${label ?? "Date"}: ${valid ? formatDate(value.trim()) : emptyText}`}>
-        <Text style={{ color: valid ? colors.text : colors.muted, fontSize: 15 }}>{valid ? formatDate(value.trim()) : value.trim() || emptyText}</Text>
+      <View style={styles.input}>
+        <Pressable
+          style={styles.value}
+          onPress={show}
+          accessibilityRole="button"
+          accessibilityLabel={`${label ?? "Date"}: ${valid ? formatDate(value.trim()) : emptyText}`}
+        >
+          <Text style={{ color: valid ? colors.text : colors.muted, fontSize: 15 }}>{valid ? formatDate(value.trim()) : value.trim() || emptyText}</Text>
+        </Pressable>
         {clearable && value.trim() ? (
-          <Pressable onPress={() => onChange("")} hitSlop={10} accessibilityLabel="Clear date">
+          <Pressable onPress={() => onChange("")} hitSlop={10} style={styles.clear} accessibilityRole="button" accessibilityLabel="Clear date">
             <Text style={{ color: colors.muted, fontWeight: "700" }}>Clear</Text>
           </Pressable>
         ) : null}
-      </Pressable>
+      </View>
 
       {open && Platform.OS === "android" ? <DateTimePicker value={draft} mode="date" maximumDate={maximumDate} onChange={onPick} /> : null}
 
@@ -104,12 +111,11 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.panel2,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
   },
+  value: { flex: 1, paddingHorizontal: 14, paddingVertical: 12 },
+  clear: { paddingHorizontal: 14, paddingVertical: 12 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
   sheet: { backgroundColor: colors.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 12 },
   bar: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 14, paddingHorizontal: 4 },

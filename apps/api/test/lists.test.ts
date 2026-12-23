@@ -34,6 +34,8 @@ describe("watchlist", () => {
     await p.api.watchlist.add({ kind: "performer", performer: { name: "Some Artist" } });
     const fest = await p.api.watchlist.add({ kind: "festival", name: "Glastonbury 2026", date: "2026-06-24", city: "Pilton" });
     assert.equal((await p.api.watchlist.add({ kind: "festival", name: "glastonbury 2026" })).item.id, fest.item.id, "same festival ignoring case");
+    const filled = await p.api.watchlist.add({ kind: "festival", name: "Glastonbury 2026", country: "UK" });
+    assert.deepEqual(filled.item.festival, { name: "Glastonbury 2026", date: "2026-06-24", city: "Pilton", country: "UK" }, "adding again fills in new details and keeps the rest");
     assert.equal((await p.api.watchlist.list()).items.length, 4);
     assert.deepEqual((await p.api.watchlist.list("movie")).items.map((i) => i.id), [movie.item.id], "filter by kind");
 

@@ -8,7 +8,7 @@ import { useAuth, useCountry } from "@/auth";
 import { AuthGate, Muted, Screen, SettingsGroup, SettingsRow } from "@/components/ui";
 import { errorMessage } from "@/format";
 import { contactSupport, SUPPORT_EMAIL } from "@/legal";
-import { countryName, flag } from "@/region";
+import { flag, useCountryName } from "@/region";
 
 export default function SettingsScreen() {
   return (
@@ -21,6 +21,7 @@ export default function SettingsScreen() {
 function Settings() {
   const { user, setUser, signOut } = useAuth();
   const country = useCountry();
+  const countryName = useCountryName();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   if (!user) return null;

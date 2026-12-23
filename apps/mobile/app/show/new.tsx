@@ -5,6 +5,7 @@ import type { ScrollView } from "react-native";
 import { api } from "@/api";
 import { LiveForm } from "@/components/LiveForm";
 import { AuthGate, Screen } from "@/components/ui";
+import { localToday } from "@/format";
 import { formToPayload, showToForm, type LiveShowFormValues } from "@/live-form";
 
 export default function NewShow() {
@@ -25,7 +26,8 @@ function NewShowForm() {
     initial.kind = params.kind;
   }
   if (params.name) initial.name = params.name;
-  if (params.date) initial.date = params.date;
+  // A watchlist festival can still be ahead; shows you log have already happened.
+  if (params.date && params.date <= localToday()) initial.date = params.date;
   if (params.performer) {
     initial.lineup = [
       {

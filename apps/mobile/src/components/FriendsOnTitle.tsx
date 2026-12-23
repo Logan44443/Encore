@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../api";
-import { doneVerb } from "../format";
+import { doneVerb, formatDate } from "../format";
 import { colors, scoreColor } from "../theme";
 import { Avatar, Muted, ScoreBadge, SectionTitle, showMenu } from "./ui";
 
@@ -42,23 +42,25 @@ function FriendRankingRow({ ranking: r, mediaType }: { ranking: FriendRanking; m
       params: { userId: r.user.id, username: r.user.username, kind: "review", targetId: r.entryId },
     });
   return (
-    <Pressable onPress={() => router.push(`/user/${r.user.username}`)} style={styles.row}>
-      <Avatar name={r.user.displayName} size={36} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.name}>{r.user.displayName}</Text>
-        <Text style={styles.meta}>
-          {r.genreName}
-          {r.watchedAt ? ` · ${doneVerb(mediaType).toLowerCase()} ${r.watchedAt}` : ""}
-        </Text>
-        {r.review ? <Text style={styles.review}>“{r.review}”</Text> : null}
-      </View>
-      <ScoreBadge score={r.score} />
+    <View style={styles.row}>
+      <Pressable onPress={() => router.push(`/user/${r.user.username}`)} style={styles.person} accessibilityRole="button">
+        <Avatar name={r.user.displayName} size={36} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.name}>{r.user.displayName}</Text>
+          <Text style={styles.meta}>
+            {r.genreName}
+            {r.watchedAt ? ` · ${doneVerb(mediaType).toLowerCase()} ${formatDate(r.watchedAt)}` : ""}
+          </Text>
+          {r.review ? <Text style={styles.review}>“{r.review}”</Text> : null}
+        </View>
+        <ScoreBadge score={r.score} />
+      </Pressable>
       {r.review ? (
-        <Pressable hitSlop={10} accessibilityLabel="More" onPress={() => showMenu(undefined, [{ label: "Report review", destructive: true, onPress: report }])}>
+        <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel="More" onPress={() => showMenu(undefined, [{ label: "Report review", destructive: true, onPress: report }])}>
           <Ionicons name="ellipsis-vertical" color={colors.muted} size={16} />
         </Pressable>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -73,6 +75,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: 10,
   },
+  person: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   name: { color: colors.text, fontWeight: "700" },
   meta: { color: colors.muted, fontSize: 12 },
   review: { color: colors.zinc, fontSize: 13, lineHeight: 18 },

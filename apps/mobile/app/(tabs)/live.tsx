@@ -5,7 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { api } from "@/api";
 import { PerformerPhoto } from "@/components/PerformerPhoto";
 import { AuthGate, Button, Card, Empty, ErrorText, H1, Loading, Muted, Screen } from "@/components/ui";
-import { formatPlace, showPhoto, showTitle, supportLine } from "@/format";
+import { formatDate, formatPlace, showPhoto, showTitle, supportLine } from "@/format";
 import { colors, scoreColor } from "@/theme";
 
 function LiveList() {
@@ -53,7 +53,7 @@ function LiveList() {
                   <PerformerPhoto uri={face.uri} name={face.name} size={64} square />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Muted>
-                      {s.date} · {SHOW_KIND_LABELS[s.kind]}
+                      {formatDate(s.date)} · {SHOW_KIND_LABELS[s.kind]}
                     </Muted>
                     <Text style={{ color: colors.text, fontWeight: "800" }}>{showTitle(s)}</Text>
                     {supportLine(s) ? <Muted>{supportLine(s)}</Muted> : null}

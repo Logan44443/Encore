@@ -16,3 +16,6 @@ export function seasonName(seasonNumber: number, name: string) {
 export function episodeCode(seasonNumber: number, episodeNumber: number) {
   return `S${seasonNumber}E${episodeNumber}`;
 }
+
+/** "1 episode", "6 episodes". */
+export const episodeCount = (n: number) => `${n} ${n === 1 ? "episode" : "episodes"}`;

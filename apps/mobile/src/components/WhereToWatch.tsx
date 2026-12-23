@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../api";
 import { useAuth, useCountry } from "../auth";
-import { countryName, flag } from "../region";
+import { flag, useCountryName } from "../region";
 import { colors } from "../theme";
 import { providerWatchUrl } from "../watch-links";
 import { Loading, Muted } from "./ui";
@@ -14,6 +14,7 @@ export function WhereToWatch({ mediaType, tmdbId, titleName }: { mediaType: Medi
   const router = useRouter();
   const { user } = useAuth();
   const country = useCountry();
+  const countryName = useCountryName();
   const { data, isLoading, error } = useQuery({
     queryKey: ["providers", mediaType, tmdbId, country],
     queryFn: () => api.catalog.providers(mediaType, tmdbId, country),
@@ -36,10 +37,12 @@ export function WhereToWatch({ mediaType, tmdbId, titleName }: { mediaType: Medi
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.title}>Where to watch</Text>
-        <Pressable onPress={() => router.push(user ? "/country" : "/login")} hitSlop={8}>
-          <Text style={styles.country}>
-            {flag(country)} {countryName(country)} <Text style={{ color: colors.brand }}>Change</Text>
+        <Pressable onPress={() => router.push(user ? "/country" : "/login")} hitSlop={8} style={styles.countryLink}>
+          {/* A long country name is cut short so Change always fits. */}
+          <Text style={[styles.country, { flexShrink: 1 }]} numberOfLines={1}>
+            {flag(country)} {countryName(country)}
           </Text>
+          <Text style={[styles.country, { color: colors.brand }]}>Change</Text>
         </Pressable>
       </View>
 
@@ -96,6 +99,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.panel, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   title: { color: colors.text, fontWeight: "800", fontSize: 16 },
+  countryLink: { flexDirection: "row", gap: 4, flexShrink: 1 },
   country: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   label: { color: colors.muted, fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
   provider: { width: 64, alignItems: "center", gap: 4 },

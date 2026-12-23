@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api";
 import { colors, tierColor } from "../theme";
 import { episodeCode, invalidateTv } from "../tv";
-import { Button, ErrorText, Loading, Muted, ScoreBadge } from "./ui";
+import { Button, ErrorText, Loading, Muted, ScoreBadge, sheetPaddingTop } from "./ui";
 
 /** An episode to rank: from the catalog when new, or an existing ranking to move. */
 type QueueItem = { seasonNumber: number; episodeNumber: number; name: string; stillUrl: string | null; existing: EpisodeEntry | null };
@@ -196,7 +196,7 @@ export function EpisodeSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.ink }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 32, gap: 12 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.ink }} contentContainerStyle={{ padding: 20, paddingTop: sheetPaddingTop(insets.top), paddingBottom: insets.bottom + 24, gap: 12 }}>
         <View style={styles.top}>
           <Text style={styles.kicker}>{showName}</Text>
           <Pressable onPress={onClose}>

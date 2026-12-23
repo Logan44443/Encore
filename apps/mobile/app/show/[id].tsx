@@ -77,7 +77,8 @@ function Detail() {
   const show = data.show;
   if (editing) {
     return (
-      <Screen scrollRef={scrollRef}>
+      // The key makes this a new screen, so it opens at the top instead of where you were reading.
+      <Screen key="edit" scrollRef={scrollRef}>
         <Button label="Cancel" tone="ghost" onPress={() => setEditing(false)} />
         <LiveForm
           initial={showToForm(show)}
