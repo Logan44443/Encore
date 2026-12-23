@@ -45,7 +45,7 @@ function Watchlist() {
       <ErrorText error={error} />
       {isLoading ? (
         <Loading />
-      ) : visible.length === 0 ? (
+      ) : error && !data ? null : visible.length === 0 ? (
         <Empty title="Nothing here yet" body="Save something you don't want to forget." />
       ) : (
         visible.map((item) => <WatchRow key={item.id} item={item} />)

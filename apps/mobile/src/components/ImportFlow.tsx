@@ -306,7 +306,9 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
       if (res.next) setCmp({ entryId: res.next.entryId, state: startFor(res.next) });
     },
     onError: (err) => {
-      // Something changed under us (another device, a re-rank): start this one again from fresh.
+      // Something changed under us (another device, a re-rank) or the server didn't answer: ask this
+      // one's questions again from the start instead of sitting on "Saving…".
+      setCmp({ entryId: next.entryId, state: startFor(next) });
       queryClient.invalidateQueries({ queryKey: [compareKey] });
       Alert.alert("Couldn't save that", errorMessage(err) ?? "Try again.");
     },

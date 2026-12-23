@@ -39,7 +39,7 @@ function LiveList() {
       <ErrorText error={error} />
       {isLoading ? (
         <Loading />
-      ) : shows.length === 0 ? (
+      ) : error && !data ? null : shows.length === 0 ? (
         <Empty title="No shows yet" body="Add the last show you saw — lineup, venue, and setlist." />
       ) : (
         [...byYear.entries()].map(([year, list]) => (

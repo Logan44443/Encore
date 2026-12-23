@@ -16,7 +16,7 @@ import { sourceNote } from "@/components/TvRows";
 import { Button, Chip, ErrorText, H1, Loading, Muted, ScoreBadge, Screen } from "@/components/ui";
 import { WhereToWatch } from "@/components/WhereToWatch";
 import { doneVerb, formatEpisode, parseMediaType } from "@/format";
-import { colors } from "@/theme";
+import { colors, scoreColor } from "@/theme";
 import { invalidateTv, seasonName } from "@/tv";
 import { useToggleTitle } from "@/watchlist";
 
@@ -121,10 +121,10 @@ export default function TitleScreen() {
           onSave={() => editing && saveDetails.mutate(editing)}
           onCancel={() => setEditing(null)}
           onRerank={() => setRanking(true)}
-          onRemove={() => Alert.alert("Remove ranking?", "This drops it from your genre list.", [{ text: "Cancel" }, { text: "Remove", style: "destructive", onPress: () => remove.mutate() }])}
+          onRemove={() => Alert.alert("Remove ranking?", "This takes it out of your rankings.", [{ text: "Cancel" }, { text: "Remove", style: "destructive", onPress: () => remove.mutate() }])}
           pending={saveDetails.isPending || remove.isPending}
-          error={saveDetails.error}
-          onOpenGenre={() => router.push("/lists")}
+          error={saveDetails.error ?? remove.error}
+          onOpenGenre={() => router.push(`/lists?type=${mediaType}`)}
         />
       )}
       {!myEntry && showScore && (
@@ -234,7 +234,11 @@ function EntryCard({
               {doneVerb(title.mediaType)} {entry.watchedAt}
             </Muted>
           ) : null}
-          {seasonAverage !== null ? <Muted>Your seasons average {seasonAverage.toFixed(1)}</Muted> : null}
+          {seasonAverage !== null ? (
+            <Muted>
+              Your seasons average <Text style={{ color: scoreColor(seasonAverage), fontWeight: "700" }}>{seasonAverage.toFixed(1)}</Text>
+            </Muted>
+          ) : null}
           <Pressable onPress={onOpenGenre}>
             <Text style={{ color: colors.brand, fontWeight: "700" }}>See your {entry.genreName} ranking</Text>
           </Pressable>

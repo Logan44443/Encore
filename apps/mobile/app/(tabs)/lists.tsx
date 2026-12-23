@@ -1,13 +1,14 @@
 import type { MediaType } from "@encore/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { api } from "@/api";
 import { EntryRow } from "@/components/EntryRow";
 import { ActiveFilters, FilterButton, FilterSheet } from "@/components/RankingsFilter";
 import { EpisodeScoreRow, SeasonScoreRow, ShowScoreRow } from "@/components/TvRows";
 import { AuthGate, Button, Chip, Empty, ErrorText, H1, Loading, Muted, Screen, SearchField, Segmented } from "@/components/ui";
+import { parseMediaType } from "@/format";
 import { activeFilterCount, filterRanked, genreOptions, NO_FILTERS, type GenreOption, type RankingFilters } from "@/rankingFilters";
 
 type TvLevel = "shows" | "seasons" | "episodes";
@@ -109,7 +110,7 @@ function GenreRankings({ mediaType, controls }: { mediaType: "movie" | "book"; c
       <ErrorText error={error} />
       {isLoading ? (
         <Loading />
-      ) : all.length === 0 ? (
+      ) : error && !data ? null : all.length === 0 ? (
         mediaType === "movie" ? (
           <>
             <Empty title="Nothing ranked yet" body="Rank a movie from its page, or bring over everything you've rated on Letterboxd." />
@@ -186,7 +187,7 @@ function TvRankings({ controls }: { controls: ListControls }) {
       <ErrorText error={error} />
       {isLoading ? (
         <Loading />
-      ) : level === "shows" ? (
+      ) : error && !data ? null : level === "shows" ? (
         shows.length === 0 ? (
           narrowed && (data?.shows ?? []).length > 0 ? <NoMatches query={query} filters={filters} /> : <Empty title="No shows ranked yet" />
         ) : (
@@ -217,7 +218,15 @@ function TvRankings({ controls }: { controls: ListControls }) {
 
 function Rankings() {
   const router = useRouter();
-  const [type, setType] = useState<MediaType>("movie");
+  // A title page's "See your … ranking" link opens on its own type (?type=tv or book).
+  const params = useLocalSearchParams<{ type?: string }>();
+  const [type, setType] = useState<MediaType>(() => parseMediaType(params.type));
+  useEffect(() => {
+    if (!params.type) return;
+    setType(parseMediaType(params.type));
+    // Clear it so the next link with the same type still switches the tab.
+    router.setParams({ type: undefined });
+  }, [params.type, router]);
   // Kept when switching between Movies, TV and Books, so one search can check each.
   const [query, setQuery] = useState("");
   // Genres differ between movies, TV and books, so each keeps its own filters.
@@ -238,7 +247,7 @@ function Rankings() {
       <H1>Your rankings</H1>
       <Muted>
         {type !== "tv"
-          ? "Scores come from head-to-head comparisons within each genre."
+          ? "Scores come from head-to-head comparisons with the other titles you've ranked."
           : "Rank shows, seasons or single episodes. Episodes fill in their season's score, and seasons fill in the show's, unless you've ranked it yourself."}
       </Muted>
       <Button label="Rank something" onPress={() => router.push(`/discover?type=${type}`)} />

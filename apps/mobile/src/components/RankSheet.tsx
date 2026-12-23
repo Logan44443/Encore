@@ -173,6 +173,9 @@ export function RankSheet({
         style={{ flex: 1, backgroundColor: colors.ink }}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, gap: 12 }}
         keyboardShouldPersistTaps="handled"
+        // "Your thoughts" opens the keyboard over Save: let the sheet scroll above it, and drag down to close it.
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={styles.top}>
           <Text style={styles.kicker}>{existing ? "Re-rank" : "Rank"} · {title.name}</Text>
@@ -228,6 +231,14 @@ export function RankSheet({
             </Muted>
             <ErrorText error={candidatesQuery.error ?? save.error} />
             {candidatesQuery.isLoading && <Loading />}
+            {candidatesQuery.error && !candidatesQuery.isFetching ? (
+              <Button label="Try again" tone="ghost" onPress={() => void candidatesQuery.refetch()} />
+            ) : null}
+            {/* A re-rank saves as soon as the last question is answered. */}
+            {cmp && isMixedDone(cmp) && save.isPending ? <Muted>Saving…</Muted> : null}
+            {cmp && isMixedDone(cmp) && save.isError ? (
+              <Button label="Try again" tone="ghost" onPress={() => save.mutate(cmp)} />
+            ) : null}
             {opponent && (
               <>
                 <View style={styles.compare}>
@@ -260,7 +271,8 @@ export function RankSheet({
             />
             {candidates[0] && (
               <Muted>
-                For reference: {candidates[0].title.name} is {candidates[0].score.toFixed(1)}
+                For reference: {candidates[0].title.name} is{" "}
+                <Text style={{ color: scoreColor(candidates[0].score), fontWeight: "700" }}>{candidates[0].score.toFixed(1)}</Text>
               </Muted>
             )}
             <ErrorText error={save.error} />
@@ -333,7 +345,8 @@ export function RankSheet({
                   #{result.rank} of {result.outOf} in {result.entry.genreName}
                 </Text>
                 <Muted>
-                  {title.name} scored {result.entry.score.toFixed(1)} / 10
+                  {title.name} scored{" "}
+                  <Text style={{ color: scoreColor(result.entry.score), fontWeight: "700" }}>{result.entry.score.toFixed(1)}</Text> / 10
                 </Muted>
                 <Button label="Done" onPress={onClose} />
               </>

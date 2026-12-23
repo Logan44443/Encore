@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ApiError, type Credit } from "@encore/shared";
 import { useRouter, useSegments } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   ActionSheetIOS,
   ActivityIndicator,
@@ -55,6 +56,8 @@ export function Screen({
       contentContainerStyle={pad}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      // Lets the content scroll above the keyboard, so fields and buttons near the bottom stay reachable.
+      automaticallyAdjustKeyboardInsets
       // Only scroll when the content is taller than the screen. Pull-to-refresh screens keep the
       // bounce so a short list can still be pulled down.
       alwaysBounceVertical={!!refreshControl}
@@ -65,10 +68,20 @@ export function Screen({
   );
 }
 
+/** How long a spinner runs before it explains the wait. */
+const SLOW_MS = 8_000;
+
 export function Loading() {
+  // The API sleeps when nobody has used it for a while and takes up to a minute to wake up.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <View style={styles.center}>
       <ActivityIndicator color={colors.brand} />
+      {slow ? <Text style={[styles.muted, styles.slow]}>Still loading. Encore can take up to a minute to wake up.</Text> : null}
     </View>
   );
 }
@@ -363,7 +376,8 @@ export function ScoreBadge({ score, size = 44 }: { score: number; size?: number 
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" },
+  center: { flex: 1, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", gap: 10 },
+  slow: { textAlign: "center", fontSize: 13, paddingHorizontal: 24 },
   error: { color: colors.disliked, fontSize: 13 },
   empty: { borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 20, backgroundColor: colors.panel, gap: 6 },
   emptyTitle: { color: colors.text, fontWeight: "700" },

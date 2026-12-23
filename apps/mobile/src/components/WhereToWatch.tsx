@@ -14,7 +14,7 @@ export function WhereToWatch({ mediaType, tmdbId, titleName }: { mediaType: Medi
   const router = useRouter();
   const { user } = useAuth();
   const country = useCountry();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["providers", mediaType, tmdbId, country],
     queryFn: () => api.catalog.providers(mediaType, tmdbId, country),
     staleTime: 60 * 60_000,
@@ -45,6 +45,8 @@ export function WhereToWatch({ mediaType, tmdbId, titleName }: { mediaType: Medi
 
       {isLoading ? (
         <Loading />
+      ) : error && !data ? (
+        <Muted>Couldn't load where to watch right now.</Muted>
       ) : groups.length ? (
         groups.map(([label, list]) => (
           <View key={label} style={{ gap: 6 }}>
@@ -53,7 +55,7 @@ export function WhereToWatch({ mediaType, tmdbId, titleName }: { mediaType: Medi
               {list.map((provider) => (
                 <Pressable
                   key={provider.id}
-                  onPress={() => Linking.openURL(providerWatchUrl(provider.name, titleName))}
+                  onPress={() => Linking.openURL(providerWatchUrl(provider.name, titleName)).catch(() => {})}
                   style={styles.provider}
                   accessibilityLabel={`${label} on ${provider.name}`}
                 >

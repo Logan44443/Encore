@@ -9,7 +9,7 @@ import { SeasonSheet } from "@/components/SeasonRank";
 import { sourceNote } from "@/components/TvRows";
 import { AuthGate, Button, ErrorText, H1, Loading, Muted, ScoreBadge, Screen, SectionTitle, showMenu } from "@/components/ui";
 import { formatDate } from "@/format";
-import { colors } from "@/theme";
+import { colors, scoreColor } from "@/theme";
 import { invalidateTv, seasonName } from "@/tv";
 
 function Season() {
@@ -83,7 +83,10 @@ function Season() {
                 {score.source === "ranked" ? "Your ranking of this season" : sourceNote(score.rankedEpisodes, "episode")}
               </Text>
               {score.source === "ranked" && score.episodeAverage !== null ? (
-                <Muted>Your episodes average {score.episodeAverage.toFixed(1)}</Muted>
+                <Muted>
+                  Your episodes average{" "}
+                  <Text style={{ color: scoreColor(score.episodeAverage), fontWeight: "700" }}>{score.episodeAverage.toFixed(1)}</Text>
+                </Muted>
               ) : null}
               {score.source === "episodes" ? <Muted>Rank the season itself to set your own score.</Muted> : null}
             </View>
