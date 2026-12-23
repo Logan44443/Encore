@@ -19,8 +19,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api";
 import { colors, tierColor } from "../theme";
-import { invalidateTv } from "../tv";
-import { Button, Chip, ErrorText, Loading, Muted, ScoreBadge } from "./ui";
+import { episodeCount, invalidateTv } from "../tv";
+import { Button, Chip, ErrorText, Loading, Muted, ScoreBadge, sheetPaddingTop } from "./ui";
 
 type Mode = "batch" | "one" | "rerank";
 
@@ -244,7 +244,7 @@ export function SeasonRank({
             <Pressable style={[styles.compareCard, styles.compareNew]} onPress={() => answer("new")}>
               <Text style={styles.compareKicker}>This season</Text>
               <Text style={styles.compareName}>{label}</Text>
-              {currentMeta ? <Text style={styles.meta}>{currentMeta.episodeCount} episodes</Text> : null}
+              {currentMeta ? <Text style={styles.meta}>{episodeCount(currentMeta.episodeCount)}</Text> : null}
             </Pressable>
             <Pressable style={styles.compareCard} onPress={() => answer("existing")}>
               <Text style={styles.compareKicker}>Already ranked</Text>
@@ -295,7 +295,7 @@ export function SeasonSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.ink }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 32, gap: 12 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.ink }} contentContainerStyle={{ padding: 20, paddingTop: sheetPaddingTop(insets.top), paddingBottom: insets.bottom + 24, gap: 12 }}>
         <View style={styles.top}>
           <Text style={styles.kicker}>{title.name}</Text>
           <Pressable onPress={onClose}>

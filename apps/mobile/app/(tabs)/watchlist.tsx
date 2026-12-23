@@ -89,7 +89,7 @@ function WatchRow({ item }: { item: WatchlistItem }) {
             ? [KIND_NAME[item.kind], titleByline(item.title)].filter(Boolean).join(" · ")
             : item.performer
               ? "Artist"
-              : `Festival${festival?.date ? ` · ${formatDate(festival.date)}` : ""}${days !== null && days >= 0 ? (days === 0 ? " · today" : ` · in ${days} days`) : ""}`}
+              : `Festival${festival?.date ? ` · ${formatDate(festival.date)}` : ""}${days !== null && days >= 0 ? (days === 0 ? " · today" : days === 1 ? " · tomorrow" : ` · in ${days} days`) : ""}`}
         </Muted>
         {item.note ? <Muted>{item.note}</Muted> : null}
       </Pressable>
@@ -123,15 +123,16 @@ function AddPanel({ tab }: { tab: Tab }) {
 function AddFestival() {
   const { add } = useWatchlistMutations();
   const [f, setF] = useState({ name: "", date: "", city: "", country: "", note: "" });
+  const patch = (p: Partial<typeof f>) => setF((prev) => ({ ...prev, ...p }));
   const badDate = Boolean(f.date.trim()) && !isValidIsoDate(f.date.trim());
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: colors.text, fontWeight: "800" }}>Add a festival</Text>
-      <Field label="Name" value={f.name} onChangeText={(name) => setF({ ...f, name })} placeholder="Glastonbury 2027" />
-      <DateField label="Date" value={f.date} onChange={(date) => setF({ ...f, date })} />
-      <Field label="City" value={f.city} onChangeText={(city) => setF({ ...f, city })} />
-      <Field label="Country" value={f.country} onChangeText={(country) => setF({ ...f, country })} />
-      <Field label="Note" value={f.note} onChangeText={(note) => setF({ ...f, note })} />
+      <Field label="Name" value={f.name} onChangeText={(name) => patch({ name })} placeholder="Glastonbury 2027" autoCorrect={false} />
+      <DateField label="Date" value={f.date} onChange={(date) => patch({ date })} />
+      <Field label="City" value={f.city} onChangeText={(city) => patch({ city })} autoCorrect={false} />
+      <Field label="Country" value={f.country} onChangeText={(country) => patch({ country })} autoCorrect={false} />
+      <Field label="Note" value={f.note} onChangeText={(note) => patch({ note })} />
       {badDate ? <ErrorText error={new Error("That date isn't valid. Pick one from the calendar, or clear it")} /> : null}
       <ErrorText error={add.error} />
       <Button

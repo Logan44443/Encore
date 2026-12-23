@@ -48,7 +48,7 @@ function EditProfile() {
 
   return (
     <Screen>
-      <Field label="Name" value={displayName} onChangeText={setDisplayName} maxLength={60} textContentType="name" />
+      <Field label="Name" value={displayName} onChangeText={setDisplayName} maxLength={60} autoCorrect={false} textContentType="name" />
       <Field
         label="Username"
         value={username}

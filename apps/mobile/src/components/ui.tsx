@@ -143,9 +143,10 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
       style={[styles.btn, tone === "primary" ? styles.btnPrimary : tone === "danger" ? styles.btnDanger : styles.btnGhost, disabled && styles.disabled]}
     >
-      <Text style={[styles.btnLabel, tone === "ghost" && { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.btnLabel, tone === "ghost" && { color: colors.text }, tone === "danger" && { color: colors.disliked }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -184,7 +185,13 @@ export function Segmented<T extends string>({
   return (
     <View style={styles.segmented}>
       {options.map((o) => (
-        <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.segment, o.value === value && styles.segmentActive]}>
+        <Pressable
+          key={o.value}
+          onPress={() => onChange(o.value)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: o.value === value }}
+          style={[styles.segment, o.value === value && styles.segmentActive]}
+        >
           <Text style={[styles.segmentText, o.value === value && styles.segmentTextActive]}>{o.label}</Text>
         </Pressable>
       ))}
@@ -196,7 +203,7 @@ export function Field({ label, ...props }: { label: string } & TextInputProps) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} style={styles.input} {...props} />
     </View>
   );
 }
@@ -234,6 +241,9 @@ export function SearchField({
   );
 }
 
+/** Space above a pop-up sheet's header. iOS sheets already sit below the status bar; Android's fill the screen. */
+export const sheetPaddingTop = (safeTop: number) => (Platform.OS === "android" ? safeTop + 12 : 20);
+
 /** A titled, grouped list of rows, as in iOS Settings. */
 export function SettingsGroup({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
@@ -270,6 +280,9 @@ export function SettingsRow({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityState={isOption ? { selected } : undefined}
       style={({ pressed }) => [styles.row, !last && styles.rowDivider, pressed && { backgroundColor: colors.panel2 }]}
     >
       <Text style={[styles.rowLabel, tone === "danger" && { color: colors.disliked }]}>{label}</Text>
@@ -309,7 +322,7 @@ export function ToggleRow({
         <Text style={styles.rowLabel}>{label}</Text>
         {detail ? <Text style={[styles.muted, { fontSize: 12, lineHeight: 16 }]}>{detail}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.brand }} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.brand }} accessibilityLabel={label} accessibilityHint={detail} />
     </View>
   );
 }

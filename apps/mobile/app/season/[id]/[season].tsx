@@ -10,7 +10,7 @@ import { sourceNote } from "@/components/TvRows";
 import { AuthGate, Button, ErrorText, H1, Loading, Muted, ScoreBadge, Screen, SectionTitle, showMenu } from "@/components/ui";
 import { formatDate } from "@/format";
 import { colors, scoreColor } from "@/theme";
-import { invalidateTv, seasonName } from "@/tv";
+import { episodeCount, invalidateTv, seasonName } from "@/tv";
 
 function Season() {
   const { id, season } = useLocalSearchParams<{ id: string; season: string }>();
@@ -72,7 +72,7 @@ function Season() {
         <Text style={styles.kicker}>{show.name}</Text>
       </Pressable>
       <H1>{label}</H1>
-      <Muted>{episodes.data.episodes.length} episodes</Muted>
+      <Muted>{episodeCount(episodes.data.episodes.length)}</Muted>
 
       <View style={styles.card}>
         {score ? (

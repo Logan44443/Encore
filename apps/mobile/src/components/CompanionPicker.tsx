@@ -77,7 +77,7 @@ function PickerSheet({ title, value, onDone }: { title: string; value: Companion
           autoCorrect={false}
           returnKeyType="done"
         />
-        <ScrollView contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {q && !exactFriend ? (
             <Pressable onPress={addName} style={styles.row}>
               <Avatar name={query.trim()} size={34} />

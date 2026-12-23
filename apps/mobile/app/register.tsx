@@ -39,7 +39,7 @@ export default function Register() {
     <Screen>
       <H1>Join Encore</H1>
       <Muted>Rank everything you watch and every show you see.</Muted>
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
       <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
       <ErrorText error={error} />

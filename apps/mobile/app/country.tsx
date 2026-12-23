@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@/api";
 import { useAuth } from "@/auth";
 import { AuthGate, ErrorText, Field, Loading, Muted, Screen } from "@/components/ui";
-import { countryName, deviceRegion, flag } from "@/region";
+import { deviceRegion, flag, useCountryName, useRegions } from "@/region";
 import { colors } from "@/theme";
 
 export default function CountryScreen() {
@@ -21,7 +21,8 @@ function CountryPicker() {
   const queryClient = useQueryClient();
   const { user, setUser } = useAuth();
   const [query, setQuery] = useState("");
-  const regions = useQuery({ queryKey: ["regions"], queryFn: () => api.catalog.regions(), staleTime: 24 * 60 * 60_000 });
+  const regions = useRegions();
+  const countryName = useCountryName();
   const phone = deviceRegion();
 
   const save = useMutation({

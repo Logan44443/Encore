@@ -112,7 +112,7 @@ export function LiveForm({
           ))}
         </View>
         {errors.kind && <Text style={styles.errorText}>{errors.kind}</Text>}
-        {named && <Field label={named} value={v.name} onChangeText={(name) => set("name", name)} />}
+        {named && <Field label={named} value={v.name} onChangeText={(name) => set("name", name)} autoCorrect={false} />}
       </View>
 
       <View style={[styles.section, errors.lineup && styles.sectionError]}>
@@ -151,8 +151,8 @@ export function LiveForm({
         <DateField label="Date" value={v.date} onChange={(date) => set("date", date)} emptyText="Today" noFuture />
         <CompanionPicker value={v.companions} onChange={(companions) => set("companions", companions)} />
         {errors.date && <Text style={styles.errorText}>{errors.date}</Text>}
-        <Field label="Venue" value={v.venueName} onChangeText={(venueName) => setV((p) => ({ ...p, venueName, lat: null, lng: null, setlistFmVenueId: null }))} />
-        <Field label="City" value={v.city} onChangeText={(city) => setV((p) => ({ ...p, city, lat: null, lng: null }))} />
+        <Field label="Venue" value={v.venueName} onChangeText={(venueName) => setV((p) => ({ ...p, venueName, lat: null, lng: null, setlistFmVenueId: null }))} autoCorrect={false} />
+        <Field label="City" value={v.city} onChangeText={(city) => setV((p) => ({ ...p, city, lat: null, lng: null }))} autoCorrect={false} />
       </View>
 
       <View style={{ gap: 10 }}>
@@ -219,6 +219,7 @@ export function PerformerSearch({ onSelect }: { onSelect: (p: Performer) => void
         placeholderTextColor={colors.muted}
         value={q}
         onChangeText={setQ}
+        autoCorrect={false}
       />
       <ErrorText error={error} />
       {isFetching && <Text style={styles.muted}>Searching…</Text>}
@@ -266,7 +267,7 @@ function SetlistImporter({ mbid, date: typed, onPick }: { mbid: string; date: st
         <Pressable key={s.id} onPress={() => { onPick(s); setOpen(false); }} style={styles.slot}>
           <View>
             <Text style={styles.name}>{formatDate(s.eventDate)} · {[s.venue?.name, s.venue?.city].filter(Boolean).join(", ")}</Text>
-            <Text style={styles.muted}>{s.songs.length} songs{s.tourName ? ` · ${s.tourName}` : ""}</Text>
+            <Text style={styles.muted}>{s.songs.length} {s.songs.length === 1 ? "song" : "songs"}{s.tourName ? ` · ${s.tourName}` : ""}</Text>
           </View>
         </Pressable>
       ))}
@@ -307,7 +308,7 @@ function SongEditor({ songs, onChange }: { songs: SongDraft[]; onChange: (s: Son
         </View>
       ))}
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add a song…" placeholderTextColor={colors.muted} value={draft} onChangeText={setDraft} onSubmitEditing={add} />
+        <TextInput style={[styles.input, { flex: 1 }]} placeholder="Add a song…" placeholderTextColor={colors.muted} value={draft} onChangeText={setDraft} onSubmitEditing={add} autoCorrect={false} />
         <Button label="Add" tone="ghost" onPress={add} />
       </View>
     </View>

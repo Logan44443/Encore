@@ -103,11 +103,6 @@ export function FeedCard({
           <View style={styles.type}>
             <Text style={styles.typeText}>{title.mediaType === "tv" ? "TV" : title.mediaType === "book" ? "Book" : "Film"}</Text>
           </View>
-          {compact && (
-            <Pressable onPress={onDismiss} hitSlop={8} style={styles.dismissX} accessibilityLabel={`Not interested in ${title.name}`}>
-              <Ionicons name="close" size={14} color="white" />
-            </Pressable>
-          )}
         </View>
         <Text style={styles.name} numberOfLines={1}>
           {title.name}
@@ -124,8 +119,13 @@ export function FeedCard({
           </Text>
         )}
       </Pressable>
-      {!compact && (
-        <Pressable onPress={onDismiss} hitSlop={8} style={styles.dismiss}>
+      {/* Beside the card's link, not inside it, so VoiceOver can reach it. */}
+      {compact ? (
+        <Pressable onPress={onDismiss} hitSlop={8} style={styles.dismissX} accessibilityRole="button" accessibilityLabel={`Not interested in ${title.name}`}>
+          <Ionicons name="close" size={14} color="white" />
+        </Pressable>
+      ) : (
+        <Pressable onPress={onDismiss} hitSlop={8} style={styles.dismiss} accessibilityRole="button" accessibilityLabel={`Not interested in ${title.name}`}>
           <Text style={styles.dismissText}>Not interested</Text>
         </Pressable>
       )}

@@ -15,9 +15,9 @@ import { SeasonSheet } from "@/components/SeasonRank";
 import { sourceNote } from "@/components/TvRows";
 import { Button, Chip, ErrorText, H1, Loading, Muted, ScoreBadge, Screen } from "@/components/ui";
 import { WhereToWatch } from "@/components/WhereToWatch";
-import { doneVerb, formatEpisode, parseMediaType } from "@/format";
+import { doneVerb, formatDate, formatEpisode, parseMediaType } from "@/format";
 import { colors, scoreColor } from "@/theme";
-import { invalidateTv, seasonName } from "@/tv";
+import { episodeCount, invalidateTv, seasonName } from "@/tv";
 import { useToggleTitle } from "@/watchlist";
 
 const RANK_LABEL = { movie: "Rank this movie", tv: "Rank this show", book: "Rank this book" } as const;
@@ -115,7 +115,7 @@ export default function TitleScreen() {
               companions: draftsFrom(myEntry.companions),
             })
           }
-          onChange={setEditing}
+          onChange={(patch) => setEditing((d) => d && { ...d, ...patch })}
           title={title}
           seasonAverage={showScore?.seasonAverage ?? null}
           onSave={() => editing && saveDetails.mutate(editing)}
@@ -175,7 +175,7 @@ export default function TitleScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: "700" }}>{seasonName(meta.seasonNumber, meta.name)}</Text>
                   <Muted>
-                    {meta.episodeCount} episodes
+                    {episodeCount(meta.episodeCount)}
                     {s ? (s.source === "episodes" ? ` · ${sourceNote(s.rankedEpisodes, "episode").toLowerCase()}` : " · ranked") : ""}
                   </Muted>
                 </View>
@@ -214,7 +214,7 @@ function EntryCard({
   seasonAverage: number | null;
   editing: EntryDetails | null;
   onEdit: () => void;
-  onChange: (d: EntryDetails | null) => void;
+  onChange: (patch: Partial<EntryDetails>) => void;
   onSave: () => void;
   onCancel: () => void;
   onRerank: () => void;
@@ -231,7 +231,7 @@ function EntryCard({
           <Muted>Your score in {entry.genreName}</Muted>
           {entry.watchedAt ? (
             <Muted>
-              {doneVerb(title.mediaType)} {entry.watchedAt}
+              {doneVerb(title.mediaType)} {formatDate(entry.watchedAt)}
             </Muted>
           ) : null}
           {seasonAverage !== null ? (
@@ -250,20 +250,20 @@ function EntryCard({
             style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.text, padding: 12, minHeight: 80 }}
             multiline
             value={editing.review}
-            onChangeText={(review) => onChange({ ...editing, review })}
+            onChangeText={(review) => onChange({ review })}
             placeholder="Your thoughts"
             placeholderTextColor={colors.muted}
           />
-          <DateField label={`${doneVerb(title.mediaType)} on`} value={editing.watchedAt} onChange={(watchedAt) => onChange({ ...editing, watchedAt })} noFuture />
+          <DateField label={`${doneVerb(title.mediaType)} on`} value={editing.watchedAt} onChange={(watchedAt) => onChange({ watchedAt })} noFuture />
           <CompanionPicker
             label={`${doneVerb(title.mediaType)} with`}
             value={editing.companions}
-            onChange={(companions) => onChange({ ...editing, companions })}
+            onChange={(companions) => onChange({ companions })}
           />
           {title.mediaType === "tv" && title.seasons.length > 0 && (
             <>
-              <EpisodeField label="Favorite episode" tmdbId={title.tmdbId} seasons={title.seasons} value={editing.favoriteEpisode} onChange={(favoriteEpisode) => onChange({ ...editing, favoriteEpisode })} />
-              <EpisodeField label="Least favorite episode" tmdbId={title.tmdbId} seasons={title.seasons} value={editing.leastFavoriteEpisode} onChange={(leastFavoriteEpisode) => onChange({ ...editing, leastFavoriteEpisode })} />
+              <EpisodeField label="Favorite episode" tmdbId={title.tmdbId} seasons={title.seasons} value={editing.favoriteEpisode} onChange={(favoriteEpisode) => onChange({ favoriteEpisode })} />
+              <EpisodeField label="Least favorite episode" tmdbId={title.tmdbId} seasons={title.seasons} value={editing.leastFavoriteEpisode} onChange={(leastFavoriteEpisode) => onChange({ leastFavoriteEpisode })} />
             </>
           )}
           {watchedAtError(editing.watchedAt) ? <ErrorText error={new Error(watchedAtError(editing.watchedAt)!)} /> : null}

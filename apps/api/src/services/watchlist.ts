@@ -79,7 +79,7 @@ export async function addToWatchlist(userId: string, input: AddInput): Promise<W
     return (await load(userId, eq(watchlistItems.performerId, performerId)))!;
   }
 
-  await db
+  const [added] = await db
     .insert(watchlistItems)
     .values({
       userId,
@@ -90,8 +90,17 @@ export async function addToWatchlist(userId: string, input: AddInput): Promise<W
       festivalCountry: input.country ?? null,
       note: input.note ?? null,
     })
-    .onConflictDoNothing();
-  return (await load(userId, sql`lower(${watchlistItems.festivalName}) = lower(${input.name})`))!;
+    .onConflictDoNothing()
+    .returning({ id: watchlistItems.id });
+  const item = (await load(userId, sql`lower(${watchlistItems.festivalName}) = lower(${input.name})`))!;
+  if (added) return item;
+  // Already listed: keep any new details typed this time instead of dropping them silently.
+  return updateWatchlistItem(userId, item.id, {
+    date: input.date || undefined,
+    city: input.city || undefined,
+    country: input.country || undefined,
+    note: input.note || undefined,
+  });
 }
 
 export async function updateWatchlistItem(userId: string, id: string, input: UpdateInput): Promise<WatchlistItem> {

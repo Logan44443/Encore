@@ -8,7 +8,7 @@ import { api } from "@/api";
 import { useAuth, useCountry } from "@/auth";
 import { FEED_KEY } from "@/components/Feed";
 import { AuthGate, Empty, ErrorText, Field, Loading, Muted, Screen } from "@/components/ui";
-import { countryName, flag } from "@/region";
+import { flag, useCountryName } from "@/region";
 import { colors } from "@/theme";
 
 export default function ServicesScreen() {
@@ -28,6 +28,7 @@ function ServicesPicker() {
   const queryClient = useQueryClient();
   const { user, setUser } = useAuth();
   const country = useCountry();
+  const countryName = useCountryName();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<number[]>(user?.services ?? []);
   const latest = useRef(0);
