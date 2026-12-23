@@ -8,6 +8,7 @@ import { db } from "../db/client";
 import { env } from "../env";
 import { mailer } from "../lib/mailer";
 import { clientIp, RateLimiter, tooMany } from "../lib/rate-limit";
+import { loginLockout } from "./auth";
 import { supabaseAdmin } from "../lib/supabase";
 import { validate } from "../lib/validate";
 
@@ -92,5 +93,7 @@ export const passwordResetRoutes = new Hono()
     }
     codes.delete(email);
     confirmByEmail.reset(email);
+    // A new password is the way out of a sign-in lock.
+    loginLockout.reset(email);
     return c.json({ ok: true as const });
   });

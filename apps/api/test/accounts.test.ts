@@ -63,6 +63,42 @@ describe("sign in and out", () => {
     assert.equal(wrong, missing, "doesn't reveal which usernames exist");
   });
 
+  test("5 wrong passwords lock the account for 15 minutes, by username or email, from any address", async () => {
+    const p = await newPerson("Lock_Me");
+    const anon = anonymousClient();
+    for (let i = 0; i < 4; i++) await rejectsWith(anon.auth.login({ login: "Lock_Me", password: `wrong-${i}` }), 401);
+    const locked = await rejectsWith(anon.auth.login({ login: p.email, password: "wrong-4" }), 429, "5th wrong password");
+    assert.match(locked, /15 minutes/);
+    await rejectsWith(anonymousClient().auth.login({ login: "lock_me", password: p.password }), 429, "right password, new address");
+    await rejectsWith(anonymousClient().auth.login({ login: p.email, password: p.password }), 429, "by email");
+    await p.api.auth.me(); // devices already signed in stay signed in
+  });
+
+  test("a made-up username locks the same way, so locks don't reveal who exists", async () => {
+    const anon = anonymousClient();
+    for (let i = 0; i < 4; i++) await rejectsWith(anon.auth.login({ login: "nobody_locked", password: `wrong-${i}` }), 401);
+    await rejectsWith(anon.auth.login({ login: "nobody_locked", password: "wrong-4" }), 429);
+  });
+
+  test("signing in correctly starts the count again", async () => {
+    const p = await newPerson();
+    const anon = anonymousClient();
+    for (let i = 0; i < 4; i++) await rejectsWith(anon.auth.login({ login: p.email, password: `wrong-${i}` }), 401);
+    await anon.auth.login({ login: p.email, password: p.password });
+    for (let i = 0; i < 4; i++) await rejectsWith(anon.auth.login({ login: p.email, password: `wrong-${i}` }), 401);
+    await anon.auth.login({ login: p.email, password: p.password });
+  });
+
+  test("resetting the password lifts the lock", async () => {
+    const p = await newPerson();
+    const anon = anonymousClient();
+    for (let i = 0; i < 5; i++) await rejectsWith(anon.auth.login({ login: p.email, password: `wrong-${i}` }), i < 4 ? 401 : 429);
+    await anon.passwordReset.request({ email: p.email });
+    const code = [...sentMail].reverse().find((m) => m.to === p.email)!.text.match(/\b(\d{6})\b/)![1];
+    await anon.passwordReset.confirm({ email: p.email, code, password: "unlocked-pass-1" });
+    await anon.auth.login({ login: p.email, password: "unlocked-pass-1" });
+  });
+
   test("signed-out requests and bad tokens are refused", async () => {
     const anon = anonymousClient();
     await rejectsWith(anon.auth.me(), 401, "no token");

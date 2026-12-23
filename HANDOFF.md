@@ -298,7 +298,7 @@ The API already serves all of it. Porting is client work in `apps/web`, reusing 
 - **iOS verification:** the app was verified with typecheck and bundle export. UI testing was done by hand in the simulator by the product owner. Android is configured but untested.
 - **Migrations** run on API boot in development only; production runs them as Render's pre-deploy step.
 - **Scaling:** the in-memory caches (charts, feed, third-party responses) assume a single API instance. Move them to Redis before scaling out.
-- **Auth:** Supabase Auth (access + refresh tokens, sessions revocable at once, password reset by a 6-digit code the API sends itself; in development it's printed in the API's terminal, and production needs an email provider plugged into `apps/api/src/lib/mailer.ts`). Login, sign-up and searches are also rate-limited in memory in the API. Sign in with Apple becomes mandatory for the App Store only if social logins are added.
+- **Auth:** Supabase Auth (access + refresh tokens, sessions revocable at once, password reset by a 6-digit code the API sends itself; in development it's printed in the API's terminal, and production needs an email provider plugged into `apps/api/src/lib/mailer.ts`). Login, sign-up and searches are also rate-limited in memory in the API: 5 wrong passwords lock an account for 15 minutes (by username or email, from any address), and a password reset lifts the lock. Sign in with Apple becomes mandatory for the App Store only if social logins are added.
 - **Deployment setup:** there's no CI, no error tracking (Sentry), and no staging environment.
 
 ## Production readiness (recommended path)
