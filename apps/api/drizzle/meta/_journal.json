@@ -43,6 +43,13 @@
       "when": 1798000000000,
       "tag": "0005_lists_across_genres",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0006_only_me_hides_reviews",
+      "breakpoints": true
     }
   ]
 }

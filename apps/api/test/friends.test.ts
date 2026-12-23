@@ -182,6 +182,10 @@ describe("privacy", () => {
 
     await owner.api.account.updatePrivacy({ profileVisibility: "private" });
     await rejectsWith(friend.api.users.entries(owner.user.username), 403, "only me hides it from friends");
+    const asFriend = await friend.api.users.profile(owner.user.username);
+    assert.equal(asFriend.canView, false, "a friend can't open an Only-me profile's lists");
+    assert.deepEqual(asFriend.topMovies, []);
+    assert.equal((await friend.api.friends.onTitle("movie", 27205)).rankings.length, 0, "nor see their score on the title page");
     assert.equal((await owner.api.users.profile(owner.user.username)).topMovies.length, 1, "you always see your own");
 
     await owner.api.account.updatePrivacy({ profileVisibility: "public" });

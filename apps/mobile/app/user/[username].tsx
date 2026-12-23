@@ -48,7 +48,14 @@ export function ProfileBody({ username }: { username: string }) {
       {relationship === "self" ? <FriendsLink /> : <RelationshipActions profile={data} />}
       {relationship !== "self" && canView ? <CompareLink username={user.username} /> : null}
       {!canView ? (
-        <Empty title="This profile is private" body={`Only people ${user.displayName} has added as friends can see their rankings and shows.`} />
+        <Empty
+          title="This profile is private"
+          body={
+            relationship === "friend"
+              ? `${user.displayName} keeps their rankings and shows to themselves, even from friends.`
+              : `${user.displayName}'s rankings and shows are private.`
+          }
+        />
       ) : (
         <>
           <View style={{ flexDirection: "row", gap: 6 }}>

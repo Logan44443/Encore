@@ -102,6 +102,13 @@ assert.deepEqual(
   [1, 1, 1],
 );
 assert.equal((await as(BOB, (tx) => tx`update profiles set display_name = 'hacked' where id = ${ALICE}`)).count, 0);
+await as(ALICE, (tx) => tx`update profiles set profile_visibility = 'private' where id = ${ALICE}`);
+assert.deepEqual(
+  await as(BOB, async (tx) => [await count(tx, "title_entries"), await count(tx, "entry_reviews"), await count(tx, "ranked_entries")]),
+  [0, 0, 0],
+  "\"Only me\" hides entries and reviews from friends too",
+);
+await as(ALICE, (tx) => tx`update profiles set profile_visibility = 'friends' where id = ${ALICE}`);
 assert.deepEqual(
   await as(CAROL, async (tx) => [await count(tx, "title_entries"), await count(tx, "entry_reviews"), await count(tx, "profiles")]),
   [0, 0, 3],
@@ -189,6 +196,13 @@ assert.deepEqual(
   [1, 1, 1, 1, 1],
   "a friend sees the show, its notes and their own tag, but not private names",
 );
+await sql`update profiles set profile_visibility = 'private' where id = ${ALICE}`;
+assert.deepEqual(
+  await as(BOB, async (tx) => [await count(tx, "live_show_notes"), await count(tx, "live_show_song_notes"), await count(tx, "live_show_songs")]),
+  [0, 0, 0],
+  "\"Only me\" hides shows and their notes from friends",
+);
+await sql`update profiles set profile_visibility = 'friends' where id = ${ALICE}`;
 assert.equal((await as(BOB, (tx) => tx`update watch_companions set confirmed = true where friend_id = ${BOB}`)).count, 1);
 await fails("moving a tag you were given", as(BOB, (tx) => tx`update watch_companions set title_entry_id = null where friend_id = ${BOB}`), DENIED);
 assert.deepEqual(
