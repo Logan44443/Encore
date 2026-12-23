@@ -7,6 +7,7 @@ import { db } from "../db/client";
 import { profiles, userSettings } from "../db/schema";
 import { requireAuth, type AuthVars } from "../lib/auth";
 import { assertAcceptableNames } from "../lib/moderation";
+import { Lockout } from "../lib/lockout";
 import { clientIp, RateLimiter, tooMany } from "../lib/rate-limit";
 import { passwordSignIn, supabaseAdmin, tokensOf } from "../lib/supabase";
 import { emailForLogin, loadUser, usernameIs } from "../lib/users";
@@ -16,7 +17,22 @@ import { invalidateFeed } from "../services/feed";
 const MINUTE = 60_000;
 /** Password guessing: per IP, and per account so rotating IPs can't hammer one user. */
 const loginByIp = new RateLimiter(30, 15 * MINUTE);
-const loginByAccount = new RateLimiter(10, 15 * MINUTE);
+const LOGIN_LOCK_ATTEMPTS = 5;
+const LOGIN_LOCK_MINUTES = 15;
+/**
+ * 5 wrong passwords lock the account for 15 minutes, whether it's typed as the
+ * username or the email. Keyed by the account's email (the typed text when no
+ * account matches, so made-up names behave the same). A password reset unlocks it.
+ */
+export const loginLockout = new Lockout(LOGIN_LOCK_ATTEMPTS, LOGIN_LOCK_MINUTES * MINUTE);
+
+function lockedOut(wait: number): never {
+  const minutes = Math.max(1, Math.ceil(wait / 60));
+  tooMany(
+    wait,
+    `Too many wrong passwords. Sign-in for this account is paused for ${minutes} minute${minutes === 1 ? "" : "s"}. You can reset your password to get in sooner.`,
+  );
+}
 const registerByIp = new RateLimiter(10, 60 * MINUTE);
 
 export const authRoutes = new Hono<AuthVars>()
@@ -57,13 +73,19 @@ export const authRoutes = new Hono<AuthVars>()
   /** Email or username. Usernames are turned into emails here, so nobody's email ever reaches the app. */
   .post("/login", validate("json", loginSchema), async (c) => {
     const { login, password } = c.req.valid("json");
-    const key = login.toLowerCase();
-    const wait = Math.max(loginByIp.hit(clientIp(c)), loginByAccount.hit(key));
-    if (wait > 0) tooMany(wait);
-    const email = await emailForLogin(key);
+    const ipWait = loginByIp.hit(clientIp(c));
+    if (ipWait > 0) tooMany(ipWait);
+    const email = await emailForLogin(login);
+    const account = email ?? login.trim().toLowerCase();
+    const locked = loginLockout.wait(account);
+    if (locked > 0) lockedOut(locked);
     const session = email ? await passwordSignIn(email, password) : null;
-    if (!session) throw new HTTPException(401, { message: "Invalid credentials" });
-    loginByAccount.reset(key);
+    if (!session) {
+      const lock = loginLockout.fail(account);
+      if (lock > 0) lockedOut(lock);
+      throw new HTTPException(401, { message: "Invalid credentials" });
+    }
+    loginLockout.reset(account);
     return c.json({ ...tokensOf(session), user: await loadUser(session.user.id) });
   })
 

@@ -56,10 +56,10 @@ export function clientIp(c: Context): string {
   }
 }
 
-export function tooMany(retryAfter: number): never {
+export function tooMany(retryAfter: number, message = "Too many attempts. Please wait a moment and try again."): never {
   throw new HTTPException(429, {
-    message: "Too many attempts. Please wait a moment and try again.",
-    res: new Response(JSON.stringify({ error: "Too many attempts. Please wait a moment and try again." }), {
+    message,
+    res: new Response(JSON.stringify({ error: message }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": String(retryAfter) },
     }),
