@@ -1,10 +1,15 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { AppState } from "react-native";
 import { AuthProvider } from "@/auth";
 import { headerOptions } from "@/theme";
 
 const client = new QueryClient();
+
+// React Query only knows about browser tabs. Tell it when the app comes back to the foreground, so the
+// inbox bell, friends' activity and the rest refresh instead of showing what was loaded at launch.
+AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 
 export default function RootLayout() {
   return (

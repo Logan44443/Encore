@@ -67,6 +67,9 @@ function Dashboard({ name }: { name: string }) {
       <SectionTitle children="Recently ranked" action={<LinkText label="See all" onPress={() => router.push("/lists")} />} />
       {entries.isLoading || live.isLoading ? (
         <Loading />
+      ) : (entries.error && !entries.data) || (live.error && !live.data) ? (
+        // Don't say "No rankings yet" when they just couldn't be loaded.
+        <ErrorText error={entries.error ?? live.error} />
       ) : recent.length ? (
         recent.map((r) => (r.kind === "entry" ? <EntryRow key={r.entry.id} entry={r.entry} /> : <LiveShowRow key={r.show.id} show={r.show} />))
       ) : (

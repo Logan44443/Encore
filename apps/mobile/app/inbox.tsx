@@ -7,7 +7,7 @@ import { api } from "@/api";
 import { PerformerPhoto } from "@/components/PerformerPhoto";
 import { PersonRow, RowButton } from "@/components/PersonRow";
 import { Poster } from "@/components/Poster";
-import { AuthGate, Card, Empty, Loading, Muted, Screen, SectionTitle } from "@/components/ui";
+import { AuthGate, Card, Empty, ErrorText, Loading, Muted, Screen, SectionTitle } from "@/components/ui";
 import { errorMessage, formatDate } from "@/format";
 import { useFriendRequests, usePendingTags, useRefreshFriends } from "@/friends";
 import { colors } from "@/theme";
@@ -41,9 +41,12 @@ function Inbox() {
   if (requests.isLoading || tags.isLoading) return <Loading />;
   const incoming = requests.data?.incoming ?? [];
   const pending = tags.data?.tags ?? [];
+  const error = (!requests.data && requests.error) || (!tags.data && tags.error) || null;
   return (
     <Screen refreshControl={<RefreshControl refreshing={requests.isRefetching || tags.isRefetching} onRefresh={refresh} />}>
-      {!incoming.length && !pending.length ? <Empty title="You're all caught up" body="Friend requests and things friends watched with you show up here." /> : null}
+      {/* Pull down to try again. "All caught up" would be wrong when the inbox didn't load. */}
+      <ErrorText error={error} />
+      {!error && !incoming.length && !pending.length ? <Empty title="You're all caught up" body="Friend requests and things friends watched with you show up here." /> : null}
       {incoming.length ? (
         <>
           <SectionTitle>Friend requests</SectionTitle>

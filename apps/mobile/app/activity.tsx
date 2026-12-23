@@ -33,7 +33,7 @@ function Activity() {
       onEndReached={() => query.hasNextPage && !query.isFetchingNextPage && query.fetchNextPage()}
       refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isFetchingNextPage} onRefresh={() => query.refetch()} />}
       ListHeaderComponent={query.error ? <ErrorText error={query.error} /> : null}
-      ListEmptyComponent={<Empty title="Nothing from friends yet" body="When friends rank something or log a show, it shows up here." />}
+      ListEmptyComponent={query.error && !query.data ? null : <Empty title="Nothing from friends yet" body="When friends rank something or log a show, it shows up here." />}
       ListFooterComponent={query.isFetchingNextPage ? <View style={{ paddingVertical: 12 }}><Loading /></View> : null}
     />
   );

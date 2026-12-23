@@ -54,8 +54,13 @@ export function ProfileBody({ username }: { username: string }) {
           <View style={{ flexDirection: "row", gap: 6 }}>
             {statItems.map(([label, value]) => (
               <Card key={label} style={{ flex: 1, alignItems: "center", padding: 8 }}>
-                <Text style={{ color: colors.text, fontWeight: "900" }}>{value}</Text>
-                <Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text>
+                {/* Six across leaves little room: a big count (a Letterboxd import) shrinks instead of wrapping. */}
+                <Text style={{ color: colors.text, fontWeight: "900" }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                  {value}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 10 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {label}
+                </Text>
               </Card>
             ))}
           </View>

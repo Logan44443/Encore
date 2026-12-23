@@ -33,6 +33,26 @@ async function syncCountry(user: User): Promise<User> {
   }
 }
 
+/**
+ * Loads the signed-in account at start-up. The API sleeps when idle (Render's free plan) and can
+ * take about a minute to wake, which is longer than one request waits, so a timeout or a failed
+ * connection is retried a few times instead of showing a signed-in person the signed-out app.
+ * A 401 (or any other answer from the server) is thrown straight away.
+ */
+async function loadMe(isCancelled: () => boolean): Promise<User | null> {
+  const attempts = 4;
+  for (let i = 1; ; i++) {
+    try {
+      return (await api.auth.me()).user;
+    } catch (err) {
+      const unreachable = err instanceof ApiError && (err.status === 0 || err.status >= 500);
+      if (!unreachable || i >= attempts) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * i));
+      if (isCancelled()) return null;
+    }
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
@@ -49,8 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const { user } = await api.auth.me();
-        if (!cancelled) setUser(user);
+        const user = await loadMe(() => cancelled);
+        if (!user || cancelled) return;
+        setUser(user);
         const synced = await syncCountry(user);
         if (!cancelled && synced !== user) setUser(synced);
       } catch (err) {

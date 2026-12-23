@@ -145,21 +145,27 @@ function Detail() {
         </Card>
       ))}
       <CreditLine credit={credits.data?.setlist} />
-      {theirs ? null : <OwnerActions onEdit={() => setEditing(true)} onDelete={() => remove.mutate()} />}
+      {theirs ? null : (
+        <>
+          <ErrorText error={remove.error} />
+          <OwnerActions onEdit={() => setEditing(true)} onDelete={() => remove.mutate()} deleting={remove.isPending} />
+        </>
+      )}
     </Screen>
   );
 }
 
-function OwnerActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+function OwnerActions({ onEdit, onDelete, deleting }: { onEdit: () => void; onDelete: () => void; deleting: boolean }) {
   return (
     <>
       <Button label="Edit" tone="ghost" onPress={onEdit} />
       <Button
-        label="Delete show"
+        label={deleting ? "Deleting…" : "Delete show"}
         tone="danger"
+        disabled={deleting}
         onPress={() =>
           Alert.alert("Delete this show?", undefined, [
-            { text: "Cancel" },
+            { text: "Cancel", style: "cancel" },
             { text: "Delete", style: "destructive", onPress: onDelete },
           ])
         }
