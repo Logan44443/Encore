@@ -1,5 +1,7 @@
 import {
+  POSITION_GAP,
   scoreList,
+  slotPosition,
   type CreateEpisodeEntryInput,
   type EpisodeEntry,
   type EpisodeEntryResult,
@@ -7,7 +9,7 @@ import {
   type RerankEpisodeEntryInput,
   type Tier,
 } from "@encore/shared";
-import { and, asc, desc, eq, gt, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db, type DB } from "../db/client";
 import { episodeEntries, titles } from "../db/schema";
@@ -24,8 +26,8 @@ interface ListKey {
   tier: Tier;
 }
 
-const GAP = 1024;
-const MIN_GAP = 1e-6;
+/** Ranking order inside one list: by position, with ties always in the same order. */
+const rankOrder = [asc(episodeEntries.position), asc(episodeEntries.id)] as const;
 
 const tierOrder = sql`CASE ${episodeEntries.tier} WHEN 'liked' THEN 0 WHEN 'fine' THEN 1 ELSE 2 END`;
 
@@ -38,43 +40,35 @@ function inList(key: ListKey, excludeId?: string): SQL {
   )!;
 }
 
-/** Fractional index for a new slot directly below `aboveEntryId` (null = top). */
+/**
+ * Fractional index for a new slot directly below `aboveEntryId` (null = top).
+ * Reads the list in ranking order and renumbers it first when there's no room
+ * there, such as when two titles share a position.
+ */
 async function positionFor(tx: Executor, key: ListKey, aboveEntryId: string | null, excludeId?: string): Promise<number> {
-  if (aboveEntryId === null) {
-    const [first] = await tx
-      .select({ position: episodeEntries.position })
-      .from(episodeEntries)
-      .where(inList(key, excludeId))
-      .orderBy(asc(episodeEntries.position))
-      .limit(1);
-    return first ? first.position - GAP : 0;
-  }
-
-  const [above] = await tx
-    .select({ position: episodeEntries.position })
+  const rows = await tx
+    .select({ id: episodeEntries.id, position: episodeEntries.position })
     .from(episodeEntries)
-    .where(and(inList(key, excludeId), eq(episodeEntries.id, aboveEntryId)));
-  if (!above) throw new HTTPException(409, { message: "Ranking list changed — please compare again" });
-
-  const [next] = await tx
-    .select({ position: episodeEntries.position })
-    .from(episodeEntries)
-    .where(and(inList(key, excludeId), gt(episodeEntries.position, above.position)))
-    .orderBy(asc(episodeEntries.position))
-    .limit(1);
-  if (!next) return above.position + GAP;
-  if (next.position - above.position < MIN_GAP) {
-    await renormalize(tx, key);
-    return positionFor(tx, key, aboveEntryId, excludeId);
+    .where(inList(key, excludeId))
+    .orderBy(...rankOrder);
+  const aboveIndex = aboveEntryId === null ? -1 : rows.findIndex((r) => r.id === aboveEntryId);
+  if (aboveEntryId !== null && aboveIndex < 0) {
+    throw new HTTPException(409, { message: "Ranking list changed — please compare again" });
   }
-  return (above.position + next.position) / 2;
+  const position = slotPosition(
+    rows.map((r) => r.position),
+    aboveIndex,
+  );
+  if (position !== null) return position;
+  await renormalize(tx, key);
+  return positionFor(tx, key, aboveEntryId, excludeId);
 }
 
 async function renormalize(tx: Executor, key: ListKey) {
   await tx.execute(sql`
-    UPDATE episode_entries AS e SET position = s.rn * ${GAP}
+    UPDATE episode_entries AS e SET position = s.rn * ${POSITION_GAP}
     FROM (
-      SELECT id, ROW_NUMBER() OVER (ORDER BY position) AS rn FROM episode_entries
+      SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) AS rn FROM episode_entries
       WHERE user_id = ${key.userId} AND title_id = ${key.titleId} AND tier = ${key.tier}
     ) AS s
     WHERE e.id = s.id`);
@@ -86,7 +80,7 @@ async function recomputeScores(tx: Executor, key: ListKey) {
     .select({ id: episodeEntries.id })
     .from(episodeEntries)
     .where(inList(key))
-    .orderBy(asc(episodeEntries.position));
+    .orderBy(asc(episodeEntries.position), asc(episodeEntries.id));
   if (rows.length === 0) return;
   const scores = scoreList(key.tier, rows.map(() => null));
   const values = sql.join(
@@ -146,7 +140,7 @@ async function withRank(tx: Executor, userId: string, titleId: number, entry: Ep
     .select({ id: episodeEntries.id })
     .from(episodeEntries)
     .where(and(eq(episodeEntries.userId, userId), eq(episodeEntries.titleId, titleId)))
-    .orderBy(tierOrder, asc(episodeEntries.position));
+    .orderBy(tierOrder, asc(episodeEntries.position), asc(episodeEntries.id));
   return { entry, rank: ids.findIndex((r) => r.id === entry.id) + 1, outOf: ids.length };
 }
 
@@ -160,7 +154,7 @@ export async function listEpisodeEntries(userId: string, tmdbId?: number): Promi
         tmdbId !== undefined ? eq(titles.tmdbId, tmdbId) : undefined,
       ),
     )
-    .orderBy(desc(episodeEntries.score), tierOrder, asc(episodeEntries.position));
+    .orderBy(desc(episodeEntries.score), tierOrder, asc(episodeEntries.position), asc(episodeEntries.id));
   return rows.map(toEpisodeEntry);
 }
 
@@ -180,7 +174,7 @@ export async function episodeCandidates(
         excludeEntryId ? ne(episodeEntries.id, excludeEntryId) : undefined,
       ),
     )
-    .orderBy(asc(episodeEntries.position));
+    .orderBy(asc(episodeEntries.position), asc(episodeEntries.id));
   return rows.map((r) => ({
     entryId: r.id,
     seasonNumber: r.seasonNumber,

@@ -1,4 +1,5 @@
 import {
+  POSITION_GAP,
   PROFILE_TOP_SIZE,
   SET_SCORE_BELOW,
   TIER_RANGES,
@@ -6,6 +7,7 @@ import {
   genresFor,
   scoreList,
   starBounds,
+  slotPosition,
   type CreateEntryInput,
   type Entry,
   type EntryResult,
@@ -16,7 +18,7 @@ import {
   type Tier,
   type UpdateEntryInput,
 } from "@encore/shared";
-import { and, asc, desc, eq, gt, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db, type DB } from "../db/client";
 import { entryReviews, titleEntries, titles } from "../db/schema";
@@ -34,8 +36,8 @@ interface ListKey {
   tier: Tier;
 }
 
-const GAP = 1024;
-const MIN_GAP = 1e-6;
+/** Ranking order inside one list: by position, with ties always in the same order. */
+const rankOrder = [asc(titleEntries.position), asc(titleEntries.id)] as const;
 
 const tierOrder = sql`CASE ${titleEntries.tier} WHEN 'liked' THEN 0 WHEN 'fine' THEN 1 ELSE 2 END`;
 
@@ -55,43 +57,35 @@ function assertGenre(mediaType: MediaType, genreId: number) {
   }
 }
 
-/** Fractional index for a new slot directly below `aboveEntryId` (null = top). */
+/**
+ * Fractional index for a new slot directly below `aboveEntryId` (null = top).
+ * Reads the list in ranking order and renumbers it first when there's no room
+ * there, such as when two titles share a position.
+ */
 async function positionFor(tx: Executor, key: ListKey, aboveEntryId: string | null, excludeId?: string): Promise<number> {
-  if (aboveEntryId === null) {
-    const [first] = await tx
-      .select({ position: titleEntries.position })
-      .from(titleEntries)
-      .where(inList(key, excludeId))
-      .orderBy(asc(titleEntries.position))
-      .limit(1);
-    return first ? first.position - GAP : 0;
-  }
-
-  const [above] = await tx
-    .select({ position: titleEntries.position })
+  const rows = await tx
+    .select({ id: titleEntries.id, position: titleEntries.position })
     .from(titleEntries)
-    .where(and(inList(key, excludeId), eq(titleEntries.id, aboveEntryId)));
-  if (!above) throw new HTTPException(409, { message: "Ranking list changed — please compare again" });
-
-  const [next] = await tx
-    .select({ position: titleEntries.position })
-    .from(titleEntries)
-    .where(and(inList(key, excludeId), gt(titleEntries.position, above.position)))
-    .orderBy(asc(titleEntries.position))
-    .limit(1);
-  if (!next) return above.position + GAP;
-  if (next.position - above.position < MIN_GAP) {
-    await renormalize(tx, key);
-    return positionFor(tx, key, aboveEntryId, excludeId);
+    .where(inList(key, excludeId))
+    .orderBy(...rankOrder);
+  const aboveIndex = aboveEntryId === null ? -1 : rows.findIndex((r) => r.id === aboveEntryId);
+  if (aboveEntryId !== null && aboveIndex < 0) {
+    throw new HTTPException(409, { message: "Ranking list changed — please compare again" });
   }
-  return (above.position + next.position) / 2;
+  const position = slotPosition(
+    rows.map((r) => r.position),
+    aboveIndex,
+  );
+  if (position !== null) return position;
+  await renormalize(tx, key);
+  return positionFor(tx, key, aboveEntryId, excludeId);
 }
 
 async function renormalize(tx: Executor, key: ListKey) {
   await tx.execute(sql`
-    UPDATE title_entries AS e SET position = s.rn * ${GAP}
+    UPDATE title_entries AS e SET position = s.rn * ${POSITION_GAP}
     FROM (
-      SELECT id, ROW_NUMBER() OVER (ORDER BY position) AS rn FROM title_entries
+      SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) AS rn FROM title_entries
       WHERE user_id = ${key.userId} AND media_type = ${key.mediaType} AND genre_id = ${key.genreId} AND tier = ${key.tier}
     ) AS s
     WHERE e.id = s.id`);
@@ -103,7 +97,7 @@ async function recomputeScores(tx: Executor, key: ListKey) {
     .select({ id: titleEntries.id, userScore: titleEntries.userScore })
     .from(titleEntries)
     .where(inList(key))
-    .orderBy(asc(titleEntries.position));
+    .orderBy(asc(titleEntries.position), asc(titleEntries.id));
   await writeScores(tx, key.tier, rows);
 }
 
@@ -134,7 +128,7 @@ async function placeBySetScore(tx: Executor, key: ListKey, score: number, exclud
     .select({ id: titleEntries.id, score: titleEntries.score })
     .from(titleEntries)
     .where(inList(key, excludeId))
-    .orderBy(asc(titleEntries.position));
+    .orderBy(asc(titleEntries.position), asc(titleEntries.id));
   if (others.length >= SET_SCORE_BELOW) {
     throw new HTTPException(409, { message: "This list is big enough to compare instead — please rank it again" });
   }
@@ -230,7 +224,7 @@ async function withRank(tx: Executor, userId: string, entry: Entry): Promise<Ent
         eq(titleEntries.genreId, entry.genreId),
       ),
     )
-    .orderBy(tierOrder, asc(titleEntries.position));
+    .orderBy(tierOrder, asc(titleEntries.position), asc(titleEntries.id));
   return { entry, rank: ids.findIndex((r) => r.id === entry.id) + 1, outOf: ids.length };
 }
 
@@ -243,7 +237,7 @@ export async function listEntries(userId: string, filter: { mediaType?: MediaTyp
         filter.genreId !== undefined ? eq(titleEntries.genreId, filter.genreId) : undefined,
       ),
     )
-    .orderBy(desc(titleEntries.score), tierOrder, asc(titleEntries.position))
+    .orderBy(desc(titleEntries.score), tierOrder, asc(titleEntries.position), asc(titleEntries.id))
     .limit(filter.limit ?? 1000);
   return rows.map(toEntry);
 }
@@ -314,7 +308,7 @@ export async function findEntryForTitle(userId: string, mediaType: MediaType, tm
 export async function rankCandidates(key: ListKey, excludeEntryId?: string): Promise<RankCandidate[]> {
   const rows = await selectEntries(db)
     .where(inList(key, excludeEntryId))
-    .orderBy(asc(titleEntries.position));
+    .orderBy(asc(titleEntries.position), asc(titleEntries.id));
   return rows.map((r) => ({ entryId: r.id, title: toTitleSummary(r), score: r.score }));
 }
 
@@ -400,7 +394,7 @@ export async function importRatedEntry(
         })
         .from(titleEntries)
         .where(inList(key))
-        .orderBy(asc(titleEntries.position)),
+        .orderBy(asc(titleEntries.position), asc(titleEntries.id)),
     ]);
     if (dupe) return false;
 
@@ -409,16 +403,11 @@ export async function importRatedEntry(
     others.forEach((o, i) => {
       if ((o.importStars ?? o.score / 2) >= input.stars) at = i;
     });
-    const above = others[at];
-    const next = others[at + 1];
     const position =
-      above === undefined
-        ? (next?.position ?? GAP) - GAP
-        : next === undefined
-          ? above.position + GAP
-          : next.position - above.position < MIN_GAP
-            ? await positionFor(tx, key, above.id)
-            : (above.position + next.position) / 2;
+      slotPosition(
+        others.map((o) => o.position),
+        at,
+      ) ?? (await positionFor(tx, key, others[at].id));
     const [inserted] = await tx
       .insert(titleEntries)
       .values({
@@ -558,7 +547,7 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
             WHERE user_id = ${userId} AND media_type = ${mediaType} AND compare_pending)`,
         ),
       )
-      .orderBy(asc(titleEntries.genreId), tierOrder, asc(titleEntries.position));
+      .orderBy(asc(titleEntries.genreId), tierOrder, asc(titleEntries.position), asc(titleEntries.id));
     const lists: (typeof rows)[] = [];
     for (const r of rows) {
       const last = lists.at(-1);
@@ -578,7 +567,7 @@ export async function nextImportComparison(userId: string, mediaType: "movie" | 
         const others = list.filter((o) => settled.has(o.id));
         const { lo, hi } = starBounds(starsOf(r), others.map((o) => o.importStars));
         if (lo < hi) continue;
-        const at = others.filter((o) => o.position < r.position).length;
+        const at = list.slice(0, list.indexOf(r)).filter((o) => settled.has(o.id)).length;
         if (at === lo) {
           settled.add(r.id);
           quiet.push(r.id);
