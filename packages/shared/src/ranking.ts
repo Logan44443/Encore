@@ -154,3 +154,25 @@ export function starBounds(stars: number, listStars: readonly (number | null)[])
   const hi = below < 0 ? listStars.length : below;
   return { lo, hi: Math.max(lo, hi) };
 }
+
+/** Spacing between neighbours when a ranked list is first filled or renumbered. */
+export const POSITION_GAP = 1024;
+/** Neighbours closer than this leave no room between them, so the list is renumbered first. */
+const MIN_POSITION_GAP = 1e-6;
+
+/**
+ * Fractional position for a new slot directly below `positions[aboveIndex]`
+ * (-1 = the top), where `positions` is a list's positions in ranking order
+ * (best first, ties in a fixed order). Returns null when there's no room there,
+ * which includes two titles sharing one position: the list must be renumbered
+ * and asked again. Without that, a title placed under the first of two tied
+ * titles would land under both, below the one you picked it over.
+ */
+export function slotPosition(positions: readonly number[], aboveIndex: number): number | null {
+  if (aboveIndex < 0) return positions.length === 0 ? 0 : positions[0] - POSITION_GAP;
+  const above = positions[aboveIndex];
+  if (aboveIndex + 1 >= positions.length) return above + POSITION_GAP;
+  const next = positions[aboveIndex + 1];
+  if (next - above < MIN_POSITION_GAP) return null;
+  return (above + next) / 2;
+}

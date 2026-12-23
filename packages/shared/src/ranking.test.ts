@@ -12,6 +12,7 @@ import {
   starBounds,
   startComparisonBetween,
   scoreList,
+  slotPosition,
   startComparison,
   tierForScore,
 } from "./ranking";
@@ -123,4 +124,48 @@ test("startComparisonBetween asks only inside its range", () => {
   assert.equal(insertionIndex(s), 3);
   assert.equal(s.asked, 2);
   assert.equal(isComparisonDone(startComparisonBetween(3, 1)), true);
+});
+
+test("slotPosition puts a new title between its neighbours, at the top, or at the bottom", () => {
+  assert.equal(slotPosition([], -1), 0);
+  assert.equal(slotPosition([0, 1024], -1), -1024);
+  assert.equal(slotPosition([0, 1024], 0), 512);
+  assert.equal(slotPosition([0, 1024], 1), 2048);
+});
+
+test("slotPosition asks for a renumber when two titles share a position", () => {
+  // Bob's Sci-Fi list: Dune: Part Two and Dune both at 0 (from the Letterboxd import), then Catching Fire.
+  assert.equal(slotPosition([0, 0, 256], 0), null);
+  assert.equal(slotPosition([0, 1e-9], 0), null);
+  // Under the second of the tied pair there's room.
+  assert.equal(slotPosition([0, 0, 256], 1), 128);
+});
+
+test("a title picked over the lower of two tied titles stays above it (Dune regression)", () => {
+  type Row = { name: string; position: number };
+  const list: Row[] = [
+    { name: "Dune: Part Two", position: 0 },
+    { name: "Dune", position: 0 },
+    { name: "Catching Fire", position: 256 },
+  ];
+  // You said Part Three beat Dune but not Part Two, so it goes directly under Part Two.
+  const aboveIndex = 0;
+  let position = slotPosition(
+    list.map((r) => r.position),
+    aboveIndex,
+  );
+  if (position === null) {
+    // What the API does: renumber the list (keeping its order), then ask again.
+    list.forEach((r, i) => (r.position = (i + 1) * 1024));
+    position = slotPosition(
+      list.map((r) => r.position),
+      aboveIndex,
+    );
+  }
+  assert.notEqual(position, null);
+  const ranked = [...list, { name: "Dune: Part Three", position: position! }].sort((a, b) => a.position - b.position);
+  assert.deepEqual(
+    ranked.map((r) => r.name),
+    ["Dune: Part Two", "Dune: Part Three", "Dune", "Catching Fire"],
+  );
 });
