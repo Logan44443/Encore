@@ -88,12 +88,12 @@ TMDB requires crediting them in production ("This product uses the TMDB API but 
 
 ### How ranking works
 
-Each user has one ranked list per **(media type, genre, reaction tier)**. Tiers own non-overlapping score bands: liked 5.5–10, fine 3–5.4, didn't like 0–2.9.
+Each user has one ranked list per **(media type, reaction tier)**, holding every genre. Tiers own non-overlapping score bands: liked 5.5–10, fine 3–5.4, didn't like 0–2.9.
 
-For the first two titles in a list you set the score yourself with a slider inside the band. After that, new titles are ranked by comparison. Titles you scored keep their score, and every other title is spaced evenly between the nearest set scores above and below it, with the band's top and bottom as the outer bounds (`scoreList` in `packages/shared/src/ranking.ts`). So a lone title never jumps straight to 10. Re-ranking a title by comparison clears the score you set for it.
+For the first two titles in a list you set the score yourself with a slider inside the band. After that, new titles are ranked by comparison, and once a list has more than two titles every score comes from its place in the list: spaced evenly inside the band, so the top approaches 10 and the bottom approaches the band's floor (`scoreList` in `packages/shared/src/ranking.ts`).
 
-1. The client fetches the list for the chosen genre + tier (`GET /entries/candidates`).
-2. It runs a **binary insertion** locally — at most ⌈log₂(n+1)⌉ questions (7 questions for 100 titles), no network round-trips per question.
+1. The client fetches the whole list for the chosen tier (`GET /entries/candidates`); each candidate carries its genre.
+2. It runs a **genre-first binary insertion** locally (`startMixedComparison`): first only against titles in the new title's genre, which finds its two same-genre neighbours, then against the other-genre titles between those two. That's about ⌈log₂(same-genre + 1)⌉ + a couple of questions, no network round-trips per question, and its order within its genre is exactly what you answered. A "skip" drops it in the middle of the other-genre titles still in question.
 3. It sends only the final neighbour (`aboveEntryId`). The API stores a **fractional position** (a midpoint between neighbours, so an insert writes one row) and rescores that single list with one windowed `UPDATE`. Scores are stored denormalised so every read is a plain indexed `SELECT`.
 
 The algorithm lives in `packages/shared/src/ranking.ts` (unit-tested) and the SQL mirror in `apps/api/src/services/entries.ts`.

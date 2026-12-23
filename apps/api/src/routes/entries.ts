@@ -70,14 +70,15 @@ export const entryRoutes = new Hono<AuthVars>()
       "query",
       z.object({
         mediaType: mediaTypeSchema,
-        genreId: z.coerce.number().int(),
+        // Ignored: the list holds every genre, and each candidate says its own. Kept so older clients still work.
+        genreId: z.coerce.number().int().optional(),
         tier: tierSchema,
         excludeEntryId: z.uuid().optional(),
       }),
     ),
     async (c) => {
-      const { excludeEntryId, ...key } = c.req.valid("query");
-      return c.json({ candidates: await rankCandidates({ userId: c.get("userId"), ...key }, excludeEntryId) });
+      const { excludeEntryId, mediaType, tier } = c.req.valid("query");
+      return c.json({ candidates: await rankCandidates({ userId: c.get("userId"), mediaType, tier }, excludeEntryId) });
     },
   )
 

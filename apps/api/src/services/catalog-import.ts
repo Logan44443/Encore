@@ -10,7 +10,7 @@ import { readZip, ZipError } from "../lib/zip";
 import { catalog } from "../providers/catalog";
 import { workForIsbn } from "../providers/openlibrary";
 import { invalidateDiscover } from "./discover";
-import { importGenreFor, importRatedEntry, saveReview } from "./entries";
+import { importRatedEntry, saveReview } from "./entries";
 import { invalidateFeed } from "./feed";
 import { getTitle, toTitleSummary } from "./titles";
 
@@ -348,7 +348,7 @@ async function applyItem(
   if (!existing && film.rating !== null) {
     const { tier } = scoreFromStars(film.rating);
     const when = noonUtc(film.watchedAt ?? film.loggedAt);
-    const added = await serialize(`${importGenreFor(title)}:${tier}`, () =>
+    const added = await serialize(tier, () =>
       importRatedEntry(userId, title, {
         tier,
         stars: film.rating!,

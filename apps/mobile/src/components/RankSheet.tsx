@@ -3,21 +3,23 @@ import {
   TIER_LABELS,
   TIER_RANGES,
   TIERS,
-  answerComparison,
+  answerMixed,
   genreName,
   genresFor,
-  insertionIndex,
+  isMixedDone,
   isValidIsoDate,
-  maxComparisons,
-  nextComparisonIndex,
-  startComparison,
+  mixedInsertionIndex,
+  mixedNextIndex,
+  skipMixed,
+  startMixedComparison,
   type ComparisonAnswer,
-  type ComparisonState,
+  type MixedComparison,
   type Entry,
   type EntryResult,
   type Episode,
   type EpisodeRef,
   type Tier,
+  type MediaType,
   type Title,
 } from "@encore/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +46,8 @@ export interface EntryDetails {
   leastFavoriteEpisode: EpisodeRef | null;
   companions: CompanionDraft[];
 }
+
+const NOUN: Record<MediaType, string> = { movie: "movie", tv: "show", book: "book" };
 
 function emptyDetails(companions: CompanionDraft[] = []): EntryDetails {
   return { review: "", watchedAt: localToday(), favoriteEpisode: null, leastFavoriteEpisode: null, companions };
@@ -73,7 +77,8 @@ export function RankSheet({
   const [step, setStep] = useState<Step>(genreOptions.length === 1 && !existing ? "tier" : "genre");
   const [genreId, setGenreId] = useState(existing?.genreId ?? genreOptions[0].id);
   const [tier, setTier] = useState<Tier | null>(null);
-  const [cmp, setCmp] = useState<ComparisonState | null>(null);
+  /** Genre first, then the other genres in between (see startMixedComparison). Null while loading or on the slider. */
+  const [cmp, setCmp] = useState<MixedComparison | null>(null);
   /** Score set with the slider; only used while the list is too small to compare against. */
   const [score, setScore] = useState<number | null>(null);
   const [details, setDetails] = useState<EntryDetails>(() => emptyDetails(initialCompanions));
@@ -82,8 +87,8 @@ export function RankSheet({
   const insets = useSafeAreaInsets();
 
   const candidatesQuery = useQuery({
-    queryKey: ["candidates", title.mediaType, genreId, tier, existing?.id],
-    queryFn: () => api.entries.candidates({ mediaType: title.mediaType, genreId, tier: tier!, excludeEntryId: existing?.id }),
+    queryKey: ["candidates", title.mediaType, tier, existing?.id],
+    queryFn: () => api.entries.candidates({ mediaType: title.mediaType, tier: tier!, excludeEntryId: existing?.id }),
     enabled: (step === "compare" || step === "score") && tier !== null,
     staleTime: 0,
     gcTime: 0,
@@ -104,8 +109,8 @@ export function RankSheet({
   };
 
   const save = useMutation({
-    mutationFn: async (state: ComparisonState | null) => {
-      const index = state ? insertionIndex(state) : 0;
+    mutationFn: async (state: MixedComparison | null) => {
+      const index = state ? mixedInsertionIndex(state) : 0;
       // With a slider score the API places the title itself.
       const aboveEntryId = score !== null || index === 0 ? null : candidates[index - 1].entryId;
       if (existing) return api.entries.rerank(existing.id, { genreId, tier: tier!, aboveEntryId, score });
@@ -137,25 +142,29 @@ export function RankSheet({
     if (list.length < SET_SCORE_BELOW) {
       // Too few titles to compare against yet: you set the score yourself.
       const { min, max } = TIER_RANGES[tier!];
-      setCmp(startComparison(0));
+      setCmp(null);
       setScore(list[0]?.score ?? Math.round(((min + max) / 2) * 10) / 10);
       setStep("score");
     } else {
-      setCmp(startComparison(list.length));
+      setCmp(
+        startMixedComparison(
+          list.map((c) => c.genreId),
+          genreId,
+        ),
+      );
     }
-  }, [step, candidatesQuery.data, cmp, tier]);
+  }, [step, candidatesQuery.data, cmp, tier, genreId]);
 
-  const answer = (a: ComparisonAnswer) => {
-    if (!cmp) return;
-    const next = answerComparison(cmp, a);
+  const advance = (next: MixedComparison) => {
     setCmp(next);
-    if (nextComparisonIndex(next) === null) {
+    if (isMixedDone(next)) {
       if (existing) save.mutate(next);
       else setStep("details");
     }
   };
+  const answer = (a: ComparisonAnswer) => cmp && advance(answerMixed(cmp, a));
 
-  const opponentIdx = cmp ? nextComparisonIndex(cmp) : null;
+  const opponentIdx = cmp ? mixedNextIndex(cmp) : null;
   const opponent = opponentIdx !== null ? candidates[opponentIdx] : null;
   const genre = genreName(title.mediaType, genreId);
 
@@ -176,7 +185,10 @@ export function RankSheet({
         {step === "genre" && (
           <View style={{ gap: 12 }}>
             <Text style={styles.h2}>Which genre should it compete in?</Text>
-            <Muted>It'll only be compared against your other {genre.toLowerCase()} picks.</Muted>
+            <Muted>
+              It'll be compared against your other {genre.toLowerCase()} picks first, then a few {NOUN[title.mediaType]}s from other
+              genres that land near it.
+            </Muted>
             <View style={styles.wrap}>
               {genreOptions.map((g) => (
                 <Chip key={g.id} label={g.name} active={g.id === genreId} onPress={() => setGenreId(g.id)} />
@@ -212,7 +224,7 @@ export function RankSheet({
             <Text style={styles.h2}>Which did you like more?</Text>
             <Muted>
               {cmp && candidates.length > 0
-                ? `Question ${cmp.asked + 1} of at most ${maxComparisons(candidates.length)} · ${genre}`
+                ? `Question ${cmp.asked + 1} · ${cmp.phase === "all" ? `against other genres` : genre}`
                 : "Loading your list…"}
             </Muted>
             <ErrorText error={candidatesQuery.error ?? save.error} />
@@ -224,6 +236,9 @@ export function RankSheet({
                   <CompareCard name={opponent.title.name} year={opponent.title.year} posterUrl={opponent.title.posterUrl} onPress={() => answer("existing")} />
                 </View>
                 <Button label="Too close to call" tone="ghost" onPress={() => answer("tie")} />
+                {cmp?.phase === "all" && (
+                  <Button label="Skip the other genres" tone="ghost" onPress={() => advance(skipMixed(cmp))} />
+                )}
               </>
             )}
           </View>
@@ -234,8 +249,8 @@ export function RankSheet({
             <Text style={styles.h2}>What would you give it?</Text>
             <Muted>
               {candidates.length === 0
-                ? `It's your first ${genre.toLowerCase()} title under "${TIER_LABELS[tier]}", so you pick the score.`
-                : `It's your second ${genre.toLowerCase()} title under "${TIER_LABELS[tier]}", so you pick this one too. After that, new ones get ranked by comparing.`}
+                ? `It's your first ${NOUN[title.mediaType]} under "${TIER_LABELS[tier]}", so you pick the score.`
+                : `It's your second ${NOUN[title.mediaType]} under "${TIER_LABELS[tier]}", so you pick this one too. After that, new ones get ranked by comparing.`}
             </Muted>
             <View style={{ alignItems: "center", paddingVertical: 8 }}>
               <ScoreBadge score={score} size={80} />

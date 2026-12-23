@@ -266,6 +266,8 @@ export interface RankCandidate {
   entryId: string;
   title: TitleSummary;
   score: number;
+  /** The genre it competes in: new titles are compared against their own genre first. */
+  genreId: number;
 }
 
 export interface EntryResult {

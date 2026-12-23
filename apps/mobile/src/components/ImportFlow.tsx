@@ -1,15 +1,17 @@
 import {
   ApiError,
   TIER_LABELS,
-  answerComparison,
-  insertionIndex,
-  maxComparisons,
-  nextComparisonIndex,
-  startComparisonBetween,
+  answerMixed,
+  isMixedDone,
+  mixedInsertionIndex,
+  mixedNextIndex,
+  skipMixed,
+  startMixedComparison,
   type CatalogImport,
   type ComparisonAnswer,
-  type ComparisonState,
+  type ImportComparison,
   type ImportCompareState,
+  type MixedComparison,
   type ImportSource,
   type ImportUnmatched,
   type SearchResult,
@@ -270,6 +272,16 @@ function Results({
   );
 }
 
+/** The questions for one imported title: its own genre first, then the other genres in between, all inside its star bounds. */
+function startFor(next: ImportComparison): MixedComparison {
+  return startMixedComparison(
+    next.candidates.map((c) => c.genreId),
+    next.genreId,
+    next.lo,
+    next.hi,
+  );
+}
+
 /**
  * Compares imported titles into their lists one at a time, Beli-style. Each is
  * only asked about against titles with the same stars (or ones ranked in
@@ -279,12 +291,12 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
   const queryClient = useQueryClient();
   const compareKey = `${config.source}-compare`;
   const next = state.next!;
-  const [cmp, setCmp] = useState<{ entryId: string; state: ComparisonState }>(() => ({
+  const [cmp, setCmp] = useState<{ entryId: string; state: MixedComparison }>(() => ({
     entryId: next.entryId,
-    state: startComparisonBetween(next.lo, next.hi),
+    state: startFor(next),
   }));
   // A new title to compare starts a new set of questions.
-  const current = cmp.entryId === next.entryId ? cmp.state : startComparisonBetween(next.lo, next.hi);
+  const current = cmp.entryId === next.entryId ? cmp.state : startFor(next);
 
   const place = useMutation({
     mutationFn: (aboveEntryId: string | null | undefined) => importerFor(config).place({ entryId: next.entryId, aboveEntryId }),
@@ -292,7 +304,7 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
       queryClient.setQueryData([compareKey], res);
       // Scores across the list moved, so rankings, profile and picks are stale.
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== compareKey && q.queryKey[0] !== `${config.source}-import` });
-      if (res.next) setCmp({ entryId: res.next.entryId, state: startComparisonBetween(res.next.lo, res.next.hi) });
+      if (res.next) setCmp({ entryId: res.next.entryId, state: startFor(res.next) });
     },
     onError: (err) => {
       // Something changed under us (another device, a re-rank): start this one again from fresh.
@@ -301,23 +313,23 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
     },
   });
 
-  const answer = (a: ComparisonAnswer) => {
-    const after = answerComparison(current, a);
+  const advance = (after: MixedComparison) => {
     setCmp({ entryId: next.entryId, state: after });
-    if (nextComparisonIndex(after) === null) {
-      const index = insertionIndex(after);
+    if (isMixedDone(after)) {
+      const index = mixedInsertionIndex(after);
       place.mutate(index === 0 ? null : next.candidates[index - 1].entryId);
     }
   };
+  const answer = (a: ComparisonAnswer) => advance(answerMixed(current, a));
 
-  const opponentIdx = nextComparisonIndex(current);
+  const opponentIdx = mixedNextIndex(current);
   const opponent = opponentIdx !== null ? next.candidates[opponentIdx] : null;
 
   return (
     <Screen>
       <H1>Which did you like more?</H1>
       <Muted>{`${state.remaining} ${plural(state.remaining, config.noun)} left · ${next.genreName} · ${TIER_LABELS[next.tier]}`}</Muted>
-      <Muted>{`Question ${current.asked + 1} of at most ${maxComparisons(next.hi - next.lo)} for this one`}</Muted>
+      <Muted>{`Question ${current.asked + 1} for this one · ${current.phase === "all" ? "against other genres" : next.genreName}`}</Muted>
       {opponent ? (
         <>
           <View style={styles.compare}>
@@ -337,6 +349,9 @@ function CompareImports({ config, state, onLeave }: { config: ImportConfig; stat
             />
           </View>
           <Button label="Too close to call" tone="ghost" disabled={place.isPending} onPress={() => answer("tie")} />
+          {current.phase === "all" && (
+            <Button label="Skip the other genres" tone="ghost" disabled={place.isPending} onPress={() => advance(skipMixed(current))} />
+          )}
         </>
       ) : (
         <Muted>Saving…</Muted>
