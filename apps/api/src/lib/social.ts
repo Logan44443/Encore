@@ -53,9 +53,10 @@ export function canViewContent(owner: Owner, relationship: Relationship): boolea
   return owner.profileVisibility === "friends" && relationship === "friend";
 }
 
-/** Reviews and show notes: the author, and friends when the author shares them. */
+/** Reviews and show notes: the author, and friends when the author shares them (never with "Only me"). */
 export function canViewReviews(owner: Owner, relationship: Relationship): boolean {
-  return relationship === "self" || (relationship === "friend" && owner.shareReviews);
+  if (relationship === "self") return true;
+  return relationship === "friend" && owner.shareReviews && owner.profileVisibility !== "private";
 }
 
 /** Ends a friendship and any pending requests between two people (unfriend, block). */

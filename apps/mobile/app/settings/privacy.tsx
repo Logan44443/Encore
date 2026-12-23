@@ -17,7 +17,7 @@ export default function PrivacyScreen() {
 }
 
 const VISIBILITY_DETAIL = {
-  private: "Nobody else sees your rankings or shows. People can still find you and send requests.",
+  private: "Nobody else sees your rankings, shows or reviews, not even friends. The switches below still decide who can find you, send requests and tag you.",
   friends: "Only friends see your rankings, scores and live shows.",
   public: "Anyone signed in to Encore sees your rankings and shows. Reviews and notes stay friends-only.",
 };
