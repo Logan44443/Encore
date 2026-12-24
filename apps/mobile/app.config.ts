@@ -9,9 +9,13 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
   const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "";
-  // eas.json ships a placeholder until the API is hosted; refuse to build an app that can't reach it.
-  if (process.env.EAS_BUILD_PROFILE && /REPLACE/.test(apiUrl)) {
-    throw new Error("Set EXPO_PUBLIC_API_URL in apps/mobile/eas.json to the hosted https API before building.");
+  // eas.json ships placeholders until the real values are filled in; refuse to build an app that can't reach its servers.
+  if (process.env.EAS_BUILD_PROFILE) {
+    const required = ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"];
+    const unset = required.filter((name) => !process.env[name] || /REPLACE/.test(process.env[name] ?? ""));
+    if (unset.length) {
+      throw new Error(`Set ${unset.join(", ")} in apps/mobile/eas.json before building.`);
+    }
   }
   const release = apiUrl.startsWith("https://");
   if (!release) return config as ExpoConfig;
