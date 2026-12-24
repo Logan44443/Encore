@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "app.encore.mobile",
       "config": {
         "usesNonExemptEncryption": false
@@ -100,7 +100,7 @@
     "plugins": [
       "expo-router",
       "expo-splash-screen",
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       "expo-image",
       "expo-localization"
     ],
